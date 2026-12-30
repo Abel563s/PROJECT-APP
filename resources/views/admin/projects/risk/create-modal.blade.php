@@ -253,7 +253,7 @@
                     @endforeach
                 </select>
             </div>
-            <div>
+            <div id="materialized_date_wrapper" class="hidden">
                 <label class="{{ $labelClass }}" for="materialized_date">Materialized Date</label>
                 <input id="materialized_date" name="materialized_date" type="date" value="{{ old('materialized_date') }}" class="{{ $fieldClass }}">
             </div>
@@ -390,4 +390,4 @@
         </div>
     </div>
 </form>
-<script type="application/json" id="eotPoolState">{!! json_encode($eotOptions, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!}</script>
+<script type="application/json" id="eotPoolState">{!! json_encode($eotOptions, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>

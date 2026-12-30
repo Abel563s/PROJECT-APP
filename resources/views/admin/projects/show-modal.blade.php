@@ -288,7 +288,7 @@ $scheduleStatus = 'On Schedule';
             </div>
 
             @php
-                $revisedFinishForDuration = $project->approved_eot ?? \Carbon\Carbon::today();
+                $revisedFinishForDuration = $project->approved_eot;
                 $revisedDurationDays = null;
                 if ($project->baseline_start_date && $revisedFinishForDuration) {
                     $revisedDurationDays = abs($revisedFinishForDuration->diffInDays($project->baseline_start_date)) + 1;
@@ -311,14 +311,17 @@ $scheduleStatus = 'On Schedule';
                 }
             @endphp
             <div>
-                <p class="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1">Elapsed Duration</p>
+                <p class="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1">Elapsed Days</p>
                 <p class="text-xs font-black text-slate-900">{{ $elapsedDays }} days</p>
             </div>
             <div>
-                <p class="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1">Elapsed Days</p>
+                <p class="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1">Elapsed Percentage</p>
                 <p class="text-xs font-black text-slate-900">
-                    @if($baselineDuration && $baselineDuration > 0)
-                        {{ number_format(($elapsedDays / $baselineDuration) * 100, 1) }}%
+                    @php
+                        $denominator = $revisedDurationDays ?? $baselineDuration;
+                    @endphp
+                    @if($denominator && $denominator > 0)
+                        {{ number_format(($elapsedDays / $denominator) * 100, 1) }}%
                     @else
                         --%
                     @endif

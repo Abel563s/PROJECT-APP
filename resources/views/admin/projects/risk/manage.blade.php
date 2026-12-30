@@ -85,7 +85,7 @@
 
          <!-- Search & Filter -->
          @php
-            $riskManageFiltersActive = request()->anyFilled(['search', 'risk_category', 'risk_type', 'risk_level', 'risk_urgency', 'action_status']);
+            $riskManageFiltersActive = request()->anyFilled(['search', 'risk_category', 'risk_type', 'risk_level', 'risk_urgency', 'action_status', 'materialized_date']);
         @endphp
         <form action="{{ route('admin.projects.risk.manage', $project) }}" method="GET" class="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
             <div class="flex flex-wrap items-center gap-3">
@@ -141,6 +141,10 @@
                             <option value="{{ $status }}" @selected(request('action_status') === $status)>{{ $status }}</option>
                         @endforeach
                     </select>
+                </label>
+                <label class="space-y-1 flex-1 min-w-0 hidden" id="materialized_date_filter_wrapper" style="display: none;">
+                    <span class="text-[8px] font-black uppercase tracking-widest text-slate-400">Materialized Date</span>
+                    <input type="date" name="materialized_date" value="{{ request('materialized_date') }}" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 focus:border-cyan-300 focus:bg-white focus:ring-cyan-100">
                 </label>
                 @if($riskManageFiltersActive)
                     <div class="flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-rose-600 transition hover:bg-rose-500 hover:text-white">
@@ -362,6 +366,8 @@
                     initRiskExposure(document.getElementById('createModalContent'));
                     initRiskUrgency(document.getElementById('createModalContent'));
                     initRiskStepper(document.getElementById('createModalContent'));
+                    initRiskMaterializedDateFilter(document.getElementById('createModalContent'));
+                    initRiskMaterializedActionStatus(document.getElementById('createModalContent'));
                 })
                 .catch(error => {
                     console.error(error);
@@ -766,6 +772,56 @@
             toggleUrgency();
         }
 
+        function initRiskMaterializedDateFilter(container) {
+            const actionStatus = container.querySelector('#action_status');
+            const materializedDateWrapper = container.querySelector('#materialized_date_wrapper');
+            if (!actionStatus || !materializedDateWrapper) return;
+
+            function toggleMaterializedDate() {
+                const isMaterialized = actionStatus.value === 'Risk has Materialized (Materialized Issue)';
+                materializedDateWrapper.classList.toggle('hidden', !isMaterialized);
+            }
+
+            actionStatus.addEventListener('change', toggleMaterializedDate);
+            toggleMaterializedDate();
+        }
+
+        function initRiskMaterializedActionStatus(container) {
+            const riskTypeSelect = container.querySelector('#risk_type');
+            const actionStatusSelect = container.querySelector('#action_status');
+            if (!riskTypeSelect || !actionStatusSelect) return;
+
+            const threatStatuses = ['Potential Risk', 'Resolved through mitigation', 'Risk has Materialized (Materialized Issue)', 'Risk no longer applicable.', 'Risk expired without materializing', 'Issue resolved'];
+            const opportunityStatuses = ['Potential opportunity', 'Fully realised', 'No longer viable / applicable', 'Opportunity window expired without Action', 'Shared / transferred to another party', 'Exploited'];
+
+            function populateActionStatus(options) {
+                const currentValue = actionStatusSelect.value;
+                actionStatusSelect.innerHTML = '';
+                options.forEach(status => {
+                    const option = document.createElement('option');
+                    option.value = status;
+                    option.textContent = status;
+                    if (status === currentValue) {
+                        option.selected = true;
+                    }
+                    actionStatusSelect.appendChild(option);
+                });
+                actionStatusSelect.dispatchEvent(new Event('change'));
+            }
+
+            function updateActionStatusBasedOnType() {
+                const type = riskTypeSelect.value;
+                if (type === 'Opportunity') {
+                    populateActionStatus(opportunityStatuses);
+                } else {
+                    populateActionStatus(threatStatuses);
+                }
+            }
+
+            riskTypeSelect.addEventListener('change', updateActionStatusBasedOnType);
+            updateActionStatusBasedOnType();
+        }
+
         function initRiskStepper(container) {
             const panels = container.querySelectorAll('.step-panel');
             if (!panels.length) return;
@@ -892,6 +948,8 @@
                     initRiskExposure(document.getElementById('editModalContent'));
                     initRiskUrgency(document.getElementById('editModalContent'));
                     initRiskStepper(document.getElementById('editModalContent'));
+                    initRiskMaterializedDateFilter(document.getElementById('editModalContent'));
+                    initRiskMaterializedActionStatus(document.getElementById('editModalContent'));
                 })
                 .catch(error => {
                     console.error(error);
@@ -920,5 +978,17 @@
         @if($errors->any())
             openCreateModal();
         @endif
+
+        // Materialized Date filter - only show when Status is "Risk has Materialized (Materialized Issue)"
+        const statusSelect = document.querySelector('select[name="action_status"]');
+        const materializedDateWrapper = document.getElementById('materialized_date_filter_wrapper');
+        if (statusSelect && materializedDateWrapper) {
+            function toggleMaterializedDateFilter() {
+                const isMaterialized = statusSelect.value === 'Risk has Materialized (Materialized Issue)';
+                materializedDateWrapper.classList.toggle('hidden', !isMaterialized);
+            }
+            statusSelect.addEventListener('change', toggleMaterializedDateFilter);
+            toggleMaterializedDateFilter();
+        }
     </script>
 </x-app-layout>

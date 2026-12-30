@@ -115,6 +115,13 @@
                 <div class="dashboard-page-heading-accent"></div>
                 <p class="text-[9px] font-bold text-slate-500 uppercase tracking-[0.16em] mt-2">Real-time portfolio health metrics</p>
             </div>
+            <button onclick="openDashboardAcronymModal()"
+                class="ml-2 relative px-3 py-2.5 bg-white border border-slate-200 rounded-xl font-black text-[9px] uppercase tracking-widest text-slate-600 transition-all hover:bg-slate-50 hover:text-[#00515f] hover:border-[#00515f]/30 shadow-sm">
+                <span class="relative flex items-center gap-1.5">
+                    <i data-lucide="alert-circle" class="w-3 h-3"></i>
+                    Acronyms
+                </span>
+            </button>
         </div>
 
         <!-- Filters -->
@@ -1867,9 +1874,9 @@
                 title: 'Contract Variation',
                 description: 'Projects with contract additions, omissions, or no change.',
                 categories: [
-                    { key: 'addition', label: 'Addition', abbr: 'ADD', color: '#00ADC5' },
-                    { key: 'omission', label: 'Omission', abbr: 'OMT', color: '#f59e0b' },
-                    { key: 'no_variation', label: 'No Variation', abbr: 'NON', color: '#10b981' },
+                    { key: 'addition', label: 'ADD', abbr: 'ADD', color: '#00ADC5' },
+                    { key: 'omission', label: 'OMI', abbr: 'OMI', color: '#f59e0b' },
+                    { key: 'no_variation', label: 'NOV', abbr: 'NOV', color: '#10b981' },
                 ],
                 totalLabel: 'Total',
                 filterParam: 'variation_type',
@@ -1880,9 +1887,9 @@
                 title: 'Consultancy Sector',
                 description: 'Completed projects by consultancy sector',
                 categories: [
-                    { key: 'private', label: 'Private', abbr: 'PRV', color: '#10b981' },
-                    { key: 'client_engineering', label: 'Client Engineering', abbr: 'CET', color: '#6366f1' },
-                    { key: 'government', label: 'Government', abbr: 'GOV', color: '#f59e0b' },
+                    { key: 'private', label: 'PRV', abbr: 'PRV', color: '#10b981' },
+                    { key: 'client_engineering', label: 'CE', abbr: 'CE', color: '#6366f1' },
+                    { key: 'government', label: 'GOV', abbr: 'GOV', color: '#f59e0b' },
                 ],
                 totalLabel: 'Completed',
                 filterParam: 'sector',
@@ -1893,8 +1900,8 @@
                 title: 'Closing Status',
                 description: 'Completed projects closing status for FA and PA received.',
                 categories: [
-                    { key: 'pa_received', label: 'PA Received', abbr: 'PA', color: '#6366f1' },
-                    { key: 'fa_received', label: 'FA Received', abbr: 'FA', color: '#10b981' },
+                    { key: 'pa_received', label: 'PAR', abbr: 'PAR', color: '#6366f1' },
+                    { key: 'fa_received', label: 'FAR', abbr: 'FAR', color: '#10b981' },
                 ],
                 totalLabel: 'Completed',
                 filterParam: 'closing_status',
@@ -1905,11 +1912,11 @@
                 title: 'Cost Performance',
                 description: 'Completed projects cost health against allowable limits.',
                 categories: [
-                    { key: 'below', label: 'Below', abbr: 'BLW', color: '#10b981' },
-                    { key: 'with_allowable', label: 'Within', abbr: 'WTH', color: '#f59e0b' },
-                    { key: 'above', label: 'Above', abbr: 'ABV', color: '#f43f5e' },
+                    { key: 'below', label: 'BLW', abbr: 'BLW', color: '#10b981' },
+                    { key: 'with_allowable', label: 'WTH', abbr: 'WTH', color: '#f59e0b' },
+                    { key: 'above', label: 'ABV', abbr: 'ABV', color: '#f43f5e' },
                 ],
-                totalLabel: 'Below/With/Above',
+                totalLabel: 'BLW/WTH/ABV',
                 filterParam: 'cost_filter',
                 emptyMessage: 'No completed projects available for cost performance review.',
                 order: 5,
@@ -1918,9 +1925,9 @@
                 title: 'Schedule Performance',
                 description: 'Completed projects schedule performance',
                 categories: [
-                    { key: 'ahead', label: 'Ahead', abbr: 'AHD', color: '#10b981' },
-                    { key: 'on_schedule', label: 'ON', abbr: 'ONS', color: '#f59e0b' },
-                    { key: 'behind', label: 'Behind', abbr: 'BHD', color: '#f43f5e' },
+                    { key: 'ahead', label: 'AHD', abbr: 'AHD', color: '#10b981' },
+                    { key: 'on_schedule', label: 'ONS', abbr: 'ONS', color: '#f59e0b' },
+                    { key: 'behind', label: 'BHD', abbr: 'BHD', color: '#f43f5e' },
                 ],
                 totalLabel: 'Completed',
                 filterParam: 'schedule_filter',
@@ -1931,9 +1938,9 @@
                 title: 'Budget Performance',
                 description: 'Completed projects budget health against revised budget.',
                 categories: [
-                    { key: 'under', label: 'Under', abbr: 'UND', color: '#10b981' },
-                    { key: 'on_budget', label: 'On Budget', abbr: 'ON', color: '#f59e0b' },
-                    { key: 'above', label: 'Above', abbr: 'ABV', color: '#f43f5e' },
+                    { key: 'under', label: 'UND', abbr: 'UND', color: '#10b981' },
+                    { key: 'on_budget', label: 'ONB', abbr: 'ONB', color: '#f59e0b' },
+                    { key: 'above', label: 'AOB', abbr: 'AOB', color: '#f43f5e' },
                 ],
                 totalLabel: 'Completed',
                 filterParam: 'budget_filter',
@@ -1944,10 +1951,10 @@
                 title: 'Project Sector',
                 description: 'Completed projects by project sector.',
                 categories: [
-                    { key: 'building', label: 'Building', abbr: 'BLD', color: '#10b981' },
-                    { key: 'fit_out', label: 'Fit-Out', abbr: 'FIT', color: '#00ADC5' },
-                    { key: 'infrastructure', label: 'Infrastructure', abbr: 'INF', color: '#f59e0b' },
-                    { key: 'water_energy', label: 'Water & Energy', abbr: 'W&E', color: '#6366f1' },
+                    { key: 'building', label: 'BLD', abbr: 'BLD', color: '#10b981' },
+                    { key: 'fit_out', label: 'FTO', abbr: 'FTO', color: '#00ADC5' },
+                    { key: 'infrastructure', label: 'INF', abbr: 'INF', color: '#f59e0b' },
+                    { key: 'water_energy', label: 'W&E', abbr: 'W&E', color: '#6366f1' },
                 ],
                 totalLabel: 'Completed',
                 filterParam: 'project_sector',
@@ -2602,6 +2609,14 @@
                 closeDrillDown();
             }
         });
+
+        function openDashboardAcronymModal() {
+            document.getElementById('dashboardAcronymModal').classList.remove('hidden');
+        }
+
+        function closeDashboardAcronymModal() {
+            document.getElementById('dashboardAcronymModal').classList.add('hidden');
+        }
     </script>
 
     <style>
@@ -2977,5 +2992,277 @@
             border-radius: 50%;
             background: currentColor;
         }
+        }
     </style>
+
+    <script>
+        function openDashboardAcronymModal() {
+            document.getElementById('dashboardAcronymModal').classList.remove('hidden');
+        }
+
+        function closeDashboardAcronymModal() {
+            document.getElementById('dashboardAcronymModal').classList.add('hidden');
+        }
+    </script>
+
+    <!-- Acronyms Modal -->
+    <div id="dashboardAcronymModal" class="hidden fixed inset-0 z-50 overflow-y-auto">
+        <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:p-0">
+            <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity" onclick="closeDashboardAcronymModal()"></div>
+            <div class="relative bg-white rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col border border-slate-100">
+                <div class="sticky top-0 bg-gradient-to-b from-[#00515f] to-black border-b border-[#00515f] px-6 py-4 flex items-center justify-between rounded-t-3xl z-10 flex-shrink-0">
+                    <div class="flex items-center gap-2">
+                        <div class="w-9 h-9 rounded-xl bg-[#00ADC5]/20 flex items-center justify-center text-[#00ADC5] shadow-lg shadow-[#00ADC5]/20">
+                            <i data-lucide="alert-circle" class="w-4 h-4"></i>
+                        </div>
+                        <h3 class="text-base font-black text-white tracking-tight font-outfit leading-none">
+                            Performance <span class="font-black text-white">Acronyms</span>
+                        </h3>
+                    </div>
+                    <button onclick="closeDashboardAcronymModal()" class="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-white/80 hover:bg-white/20 transition-colors">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <div id="dashboardAcronymModalContent" class="p-6 overflow-y-auto flex-1 space-y-4">
+                    <!-- Contract Variation Section -->
+                    <div class="space-y-2">
+                        <div class="flex items-center gap-2 px-2 py-1 rounded-lg bg-slate-50 border border-slate-100">
+                            <i data-lucide="file-text" class="w-3 h-3 text-[#00515f]"></i>
+                            <span class="text-xs font-black text-slate-900 uppercase tracking-widest">Contract Variation</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div class="bg-[#00ADC5]/10 border border-[#00ADC5]/20 rounded-xl p-3">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-xs font-black text-[#00515f]">ADD</span>
+                                    <span class="text-[8px] font-bold text-[#00ADC5] uppercase tracking-tighter">Addition</span>
+                                </div>
+                                <p class="text-[9px] font-bold text-slate-700 mb-1">Addition</p>
+                                <p class="text-[8px] font-black text-slate-400 leading-relaxed">Projects with contract additions.</p>
+                            </div>
+                            <div class="bg-rose-50 border border-rose-100 rounded-xl p-3">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-xs font-black text-rose-700">OMI</span>
+                                    <span class="text-[8px] font-bold text-rose-500 uppercase tracking-tighter">Omission</span>
+                                </div>
+                                <p class="text-[9px] font-bold text-slate-700 mb-1">Omission</p>
+                                <p class="text-[8px] font-black text-slate-400 leading-relaxed">Projects with contract omissions.</p>
+                            </div>
+                            <div class="bg-emerald-50 border border-emerald-100 rounded-xl p-3">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-xs font-black text-emerald-700">NOV</span>
+                                    <span class="text-[8px] font-bold text-emerald-500 uppercase tracking-tighter">No Variation</span>
+                                </div>
+                                <p class="text-[9px] font-bold text-slate-700 mb-1">No Variation</p>
+                                <p class="text-[8px] font-black text-slate-400 leading-relaxed">Projects with no contract variation.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Consultancy Sector Section -->
+                    <div class="space-y-2">
+                        <div class="flex items-center gap-2 px-2 py-1 rounded-lg bg-slate-50 border border-slate-100">
+                            <i data-lucide="building-2" class="w-3 h-3 text-[#00515f]"></i>
+                            <span class="text-xs font-black text-slate-900 uppercase tracking-widest">Consultancy Sector</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div class="bg-emerald-50 border border-emerald-100 rounded-xl p-3">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-xs font-black text-emerald-700">PRV</span>
+                                    <span class="text-[8px] font-bold text-emerald-500 uppercase tracking-tighter">Private</span>
+                                </div>
+                                <p class="text-[9px] font-bold text-slate-700 mb-1">Private</p>
+                                <p class="text-[8px] font-black text-slate-400 leading-relaxed">Private sector consultancy projects.</p>
+                            </div>
+                            <div class="bg-indigo-50 border border-indigo-100 rounded-xl p-3">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-xs font-black text-indigo-700">CE</span>
+                                    <span class="text-[8px] font-bold text-indigo-500 uppercase tracking-tighter">Client Engineering</span>
+                                </div>
+                                <p class="text-[9px] font-bold text-slate-700 mb-1">Client Engineering</p>
+                                <p class="text-[8px] font-black text-slate-400 leading-relaxed">Client engineering consultancy projects.</p>
+                            </div>
+                            <div class="bg-amber-50 border border-amber-100 rounded-xl p-3">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-xs font-black text-amber-700">GOV</span>
+                                    <span class="text-[8px] font-bold text-amber-500 uppercase tracking-tighter">Government</span>
+                                </div>
+                                <p class="text-[9px] font-bold text-slate-700 mb-1">Government</p>
+                                <p class="text-[8px] font-black text-slate-400 leading-relaxed">Government consultancy projects.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Closing Status Section -->
+                    <div class="space-y-2">
+                        <div class="flex items-center gap-2 px-2 py-1 rounded-lg bg-slate-50 border border-slate-100">
+                            <i data-lucide="check-circle-2" class="w-3 h-3 text-[#00515f]"></i>
+                            <span class="text-xs font-black text-slate-900 uppercase tracking-widest">Closing Status</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div class="bg-indigo-50 border border-indigo-100 rounded-xl p-3">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-xs font-black text-indigo-700">PAR</span>
+                                    <span class="text-[8px] font-bold text-indigo-500 uppercase tracking-tighter">PA Received</span>
+                                </div>
+                                <p class="text-[9px] font-bold text-slate-700 mb-1">PA Received</p>
+                                <p class="text-[8px] font-black text-slate-400 leading-relaxed">Projects with Preliminary Acceptance received.</p>
+                            </div>
+                            <div class="bg-emerald-50 border border-emerald-100 rounded-xl p-3">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-xs font-black text-emerald-700">FAR</span>
+                                    <span class="text-[8px] font-bold text-emerald-500 uppercase tracking-tighter">FA Received</span>
+                                </div>
+                                <p class="text-[9px] font-bold text-slate-700 mb-1">FA Received</p>
+                                <p class="text-[8px] font-black text-slate-400 leading-relaxed">Projects with Final Acceptance received.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Cost Performance Section -->
+                    <div class="space-y-2">
+                        <div class="flex items-center gap-2 px-2 py-1 rounded-lg bg-slate-50 border border-slate-100">
+                            <i data-lucide="pound-sterling" class="w-3 h-3 text-[#00515f]"></i>
+                            <span class="text-xs font-black text-slate-900 uppercase tracking-widest">Cost Performance</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div class="bg-emerald-50 border border-emerald-100 rounded-xl p-3">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-xs font-black text-emerald-700">BLW</span>
+                                    <span class="text-[8px] font-bold text-emerald-500 uppercase tracking-tighter">Below</span>
+                                </div>
+                                <p class="text-[9px] font-bold text-slate-700 mb-1">Below Allowable Cost</p>
+                                <p class="text-[8px] font-black text-slate-400 leading-relaxed">Actual cost below allowable cost limit.</p>
+                            </div>
+                            <div class="bg-amber-50 border border-amber-100 rounded-xl p-3">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-xs font-black text-amber-700">WTH</span>
+                                    <span class="text-[8px] font-bold text-amber-500 uppercase tracking-tighter">Within</span>
+                                </div>
+                                <p class="text-[9px] font-bold text-slate-700 mb-1">Within Allowable Cost</p>
+                                <p class="text-[8px] font-black text-slate-400 leading-relaxed">Actual cost within allowable cost limit.</p>
+                            </div>
+                            <div class="bg-rose-50 border border-rose-100 rounded-xl p-3">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-xs font-black text-rose-700">ABV</span>
+                                    <span class="text-[8px] font-bold text-rose-500 uppercase tracking-tighter">Above</span>
+                                </div>
+                                <p class="text-[9px] font-bold text-slate-700 mb-1">Above Allowable Cost</p>
+                                <p class="text-[8px] font-black text-slate-400 leading-relaxed">Actual cost exceeds allowable cost limit.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Schedule Performance Section -->
+                    <div class="space-y-2">
+                        <div class="flex items-center gap-2 px-2 py-1 rounded-lg bg-slate-50 border border-slate-100">
+                            <i data-lucide="clock" class="w-3 h-3 text-[#00515f]"></i>
+                            <span class="text-xs font-black text-slate-900 uppercase tracking-widest">Schedule Performance</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div class="bg-emerald-50 border border-emerald-100 rounded-xl p-3">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-xs font-black text-emerald-700">AHD</span>
+                                    <span class="text-[8px] font-bold text-emerald-500 uppercase tracking-tighter">Ahead</span>
+                                </div>
+                                <p class="text-[9px] font-bold text-slate-700 mb-1">Ahead</p>
+                                <p class="text-[8px] font-black text-slate-400 leading-relaxed">Projects ahead of schedule.</p>
+                            </div>
+                            <div class="bg-[#00ADC5]/10 border border-[#00ADC5]/20 rounded-xl p-3">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-xs font-black text-[#00515f]">ONS</span>
+                                    <span class="text-[8px] font-bold text-[#00ADC5] uppercase tracking-tighter">On Schedule</span>
+                                </div>
+                                <p class="text-[9px] font-bold text-slate-700 mb-1">On Schedule</p>
+                                <p class="text-[8px] font-black text-slate-400 leading-relaxed">Projects on schedule.</p>
+                            </div>
+                            <div class="bg-rose-50 border border-rose-100 rounded-xl p-3">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-xs font-black text-rose-700">BHD</span>
+                                    <span class="text-[8px] font-bold text-rose-500 uppercase tracking-tighter">Behind</span>
+                                </div>
+                                <p class="text-[9px] font-bold text-slate-700 mb-1">Behind</p>
+                                <p class="text-[8px] font-black text-slate-400 leading-relaxed">Projects behind schedule.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Budget Performance Section -->
+                    <div class="space-y-2">
+                        <div class="flex items-center gap-2 px-2 py-1 rounded-lg bg-slate-50 border border-slate-100">
+                            <i data-lucide="banknote" class="w-3 h-3 text-[#00515f]"></i>
+                            <span class="text-xs font-black text-slate-900 uppercase tracking-widest">Budget Performance</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div class="bg-emerald-50 border border-emerald-100 rounded-xl p-3">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-xs font-black text-emerald-700">UND</span>
+                                    <span class="text-[8px] font-bold text-emerald-500 uppercase tracking-tighter">Under</span>
+                                </div>
+                                <p class="text-[9px] font-bold text-slate-700 mb-1">Under Budget</p>
+                                <p class="text-[8px] font-black text-slate-400 leading-relaxed">Projects under budget.</p>
+                            </div>
+                            <div class="bg-amber-50 border border-amber-100 rounded-xl p-3">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-xs font-black text-amber-700">ONB</span>
+                                    <span class="text-[8px] font-bold text-amber-500 uppercase tracking-tighter">On Budget</span>
+                                </div>
+                                <p class="text-[9px] font-bold text-slate-700 mb-1">On Budget</p>
+                                <p class="text-[8px] font-black text-slate-400 leading-relaxed">Projects on budget.</p>
+                            </div>
+                            <div class="bg-rose-50 border border-rose-100 rounded-xl p-3">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-xs font-black text-rose-700">AOB</span>
+                                    <span class="text-[8px] font-bold text-rose-500 uppercase tracking-tighter">Above Budget</span>
+                                </div>
+                                <p class="text-[9px] font-bold text-slate-700 mb-1">Above Budget</p>
+                                <p class="text-[8px] font-black text-slate-400 leading-relaxed">Projects above budget.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Project Sector Section -->
+                    <div class="space-y-2">
+                        <div class="flex items-center gap-2 px-2 py-1 rounded-lg bg-slate-50 border border-slate-100">
+                            <i data-lucide="package" class="w-3 h-3 text-[#00515f]"></i>
+                            <span class="text-xs font-black text-slate-900 uppercase tracking-widest">Project Sector</span>
+                        </div>
+                        <div class="grid grid-cols-4 gap-2">
+                            <div class="bg-emerald-50 border border-emerald-100 rounded-xl p-3">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-xs font-black text-emerald-700">BLD</span>
+                                    <span class="text-[8px] font-bold text-emerald-500 uppercase tracking-tighter">Building</span>
+                                </div>
+                                <p class="text-[9px] font-bold text-slate-700 mb-1">Building</p>
+                                <p class="text-[8px] font-black text-slate-400 leading-relaxed">Building construction projects.</p>
+                            </div>
+                            <div class="bg-cyan-50 border border-cyan-100 rounded-xl p-3">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-xs font-black text-cyan-700">FTO</span>
+                                    <span class="text-[8px] font-bold text-cyan-500 uppercase tracking-tighter">Fit Out</span>
+                                </div>
+                                <p class="text-[9px] font-bold text-slate-700 mb-1">Fit Out</p>
+                                <p class="text-[8px] font-black text-slate-400 leading-relaxed">Fit-out construction projects.</p>
+                            </div>
+                            <div class="bg-amber-50 border border-amber-100 rounded-xl p-3">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-xs font-black text-amber-700">INF</span>
+                                    <span class="text-[8px] font-bold text-amber-500 uppercase tracking-tighter">Infrastructure</span>
+                                </div>
+                                <p class="text-[9px] font-bold text-slate-700 mb-1">Infrastructure</p>
+                                <p class="text-[8px] font-black text-slate-400 leading-relaxed">Infrastructure development projects.</p>
+                            </div>
+                            <div class="bg-indigo-50 border border-indigo-100 rounded-xl p-3">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-xs font-black text-indigo-700">W&amp;E</span>
+                                    <span class="text-[8px] font-bold text-indigo-500 uppercase tracking-tighter">Water & Energy</span>
+                                </div>
+                                <p class="text-[9px] font-bold text-slate-700 mb-1">Water & Energy</p>
+                                <p class="text-[8px] font-black text-slate-400 leading-relaxed">Water and energy projects.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 </x-app-layout>

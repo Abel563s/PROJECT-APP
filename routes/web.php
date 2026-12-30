@@ -112,6 +112,10 @@ Route::middleware(['auth', 'password.change.required'])->group(function () {
         Route::delete('/payments/{payment}', [\App\Http\Controllers\Admin\ProjectPaymentController::class, 'destroy'])->name('projects.payments.destroy');
 
         Route::resource('projects', \App\Http\Controllers\ProjectController::class);
+        Route::get('/projects/import/template', [\App\Http\Controllers\ProjectController::class, 'importTemplate'])->name('projects.import.template');
+        Route::post('/projects/import/preview', [\App\Http\Controllers\ProjectController::class, 'importPreview'])->name('projects.import.preview');
+        Route::post('/projects/import', [\App\Http\Controllers\ProjectController::class, 'importStore'])->name('projects.import.store');
+        Route::get('/projects/import/{batchId}/errors', [\App\Http\Controllers\ProjectController::class, 'importErrors'])->name('projects.import.errors');
         Route::patch('/projects/{project}/toggle-status', [\App\Http\Controllers\ProjectController::class, 'toggleStatus'])->name('projects.toggle-status');
         Route::get('/projects/next-code', [\App\Http\Controllers\ProjectController::class, 'nextCode'])->name('projects.next-code');
         Route::get('/projects/{project}/issues', [\App\Http\Controllers\Admin\IssueController::class, 'manage'])->name('projects.issues.manage');

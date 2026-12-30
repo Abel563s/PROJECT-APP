@@ -25,6 +25,13 @@
 
             <div class="flex justify-end">
                 @if(auth()->user()->isAdmin() || auth()->user()->isSuperadmin())
+                <button onclick="openProjectImportModal()"
+                    class="group/btn relative px-4 py-2.5 bg-white border border-[#00515f]/20 text-[#00515f] rounded-xl font-black text-[9px] uppercase tracking-widest overflow-hidden transition-all hover:bg-cyan-50 hover:border-[#00ADC5]/40 active:scale-95 shadow-sm">
+                    <span class="relative flex items-center gap-1.5">
+                        <i data-lucide="file-up" class="w-3.5 h-3.5"></i>
+                        Import Projects
+                    </span>
+                </button>
                 <button onclick="openCreateModal()"
                     class="group/btn relative px-5 py-2.5 bg-slate-900 text-white rounded-xl font-black text-[9px] uppercase tracking-widest overflow-hidden transition-all hover:scale-105 active:scale-95 shadow-lg shadow-slate-900/20">
                     <div class="absolute inset-0 bg-gradient-to-r from-[#00ADC5] to-blue-500 translate-x-[-100%] group-hover/btn:translate-x-0 transition-transform duration-500"></div>
@@ -454,6 +461,124 @@
         </div>
     </div>
 
+    <!-- Import Projects Modal -->
+    <div id="projectImportModal" class="hidden fixed inset-0 z-50 overflow-y-auto">
+        <div class="flex min-h-screen items-center justify-center px-4 py-6">
+            <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closeProjectImportModal()"></div>
+            <div class="relative flex max-h-[92vh] w-full max-w-6xl flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl">
+                <div class="flex flex-shrink-0 items-center justify-between rounded-t-2xl border-b border-[#00515f] bg-gradient-to-b from-[#00515f] to-black px-6 py-4">
+                    <div class="flex items-center gap-3">
+                        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-[#00ADC5]/20 text-[#00ADC5]">
+                            <i data-lucide="file-spreadsheet" class="h-4 w-4"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-base font-black text-white">Import Projects from Excel</h3>
+                            <p class="mt-0.5 text-[8px] font-black uppercase tracking-widest text-cyan-100">Template, validation and batch import</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="closeProjectImportModal()" class="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-white/80 hover:bg-white/20">
+                        <i data-lucide="x" class="h-4 w-4"></i>
+                    </button>
+                </div>
+
+                <div class="flex-1 overflow-y-auto p-5">
+                    <div class="grid gap-4 lg:grid-cols-2">
+                        <section class="rounded-xl border border-cyan-100 bg-cyan-50/30 p-4">
+                            <div class="mb-3 flex items-center gap-2">
+                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#00515f] text-[10px] font-black text-white">A</span>
+                                <h4 class="text-sm font-black text-slate-900">Download Excel Template</h4>
+                            </div>
+                            <p class="mb-3 text-xs font-semibold leading-5 text-slate-600">Download the official Excel template, enter your project information, and upload the completed file to import multiple projects.</p>
+                            <a href="{{ route('admin.projects.import.template') }}"
+                                class="inline-flex items-center gap-2 rounded-lg bg-[#00515f] px-4 py-2 text-[9px] font-black uppercase tracking-widest text-white shadow-sm transition hover:bg-[#00ADC5]">
+                                <i data-lucide="download" class="h-3.5 w-3.5"></i>Download Excel Template
+                            </a>
+                            <p class="mt-2 text-[9px] font-bold text-slate-400">Supported: .xlsx and .xls · Mandatory fields are highlighted in the template.</p>
+                        </section>
+
+                        <section class="rounded-xl border border-slate-200 p-4">
+                            <div class="mb-3 flex items-center gap-2">
+                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#00ADC5] text-[10px] font-black text-white">B</span>
+                                <h4 class="text-sm font-black text-slate-900">Upload Excel File</h4>
+                            </div>
+                            <div id="projectImportDropzone"
+                                class="flex min-h-28 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center transition hover:border-cyan-300 hover:bg-cyan-50/40"
+                                ondragover="handleProjectImportDragOver(event)" ondragleave="handleProjectImportDragLeave(event)" ondrop="handleProjectImportDrop(event)">
+                                <i data-lucide="upload-cloud" class="mb-2 h-7 w-7 text-[#00ADC5]"></i>
+                                <p class="text-xs font-black text-slate-700">Drag and drop the completed workbook</p>
+                                <button type="button" onclick="document.getElementById('projectImportFile').click()" class="mt-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-[#00515f]">Browse files</button>
+                                <input id="projectImportFile" type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" class="hidden" onchange="handleProjectImportFile(this.files[0])">
+                            </div>
+                            <div id="projectImportFileDetails" class="mt-3 hidden items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2">
+                                <div class="min-w-0">
+                                    <p id="projectImportFilename" class="truncate text-xs font-black text-slate-700"></p>
+                                    <p id="projectImportFilesize" class="text-[9px] font-bold text-slate-400"></p>
+                                </div>
+                                <button type="button" onclick="clearProjectImportFile()" class="ml-3 flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="Remove file">
+                                    <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+                                </button>
+                            </div>
+                            <div id="projectImportLoading" class="mt-3 hidden items-center gap-2 text-xs font-black text-[#00515f]">
+                                <span class="h-4 w-4 animate-spin rounded-full border-2 border-[#00ADC5] border-t-transparent"></span>
+                                Processing workbook...
+                            </div>
+                            <p id="projectImportError" class="mt-3 hidden rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700"></p>
+                        </section>
+                    </div>
+
+                    <section id="projectImportPreviewSection" class="mt-4 hidden rounded-xl border border-slate-200 p-4">
+                        <div class="mb-3 flex items-center gap-2">
+                            <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-900 text-[10px] font-black text-white">C</span>
+                            <h4 class="text-sm font-black text-slate-900">Preview and Import</h4>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 md:grid-cols-5">
+                            <div class="rounded-lg border border-slate-200 bg-slate-50 p-3"><p class="text-[8px] font-black uppercase tracking-widest text-slate-400">Total</p><p id="importCountTotal" class="mt-1 text-xl font-black text-slate-900">0</p></div>
+                            <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-3"><p class="text-[8px] font-black uppercase tracking-widest text-emerald-600">Valid</p><p id="importCountValid" class="mt-1 text-xl font-black text-emerald-700">0</p></div>
+                            <div class="rounded-lg border border-rose-200 bg-rose-50 p-3"><p class="text-[8px] font-black uppercase tracking-widest text-rose-600">Invalid</p><p id="importCountInvalid" class="mt-1 text-xl font-black text-rose-700">0</p></div>
+                            <div class="rounded-lg border border-amber-200 bg-amber-50 p-3"><p class="text-[8px] font-black uppercase tracking-widest text-amber-600">Duplicate</p><p id="importCountDuplicate" class="mt-1 text-xl font-black text-amber-700">0</p></div>
+                            <div class="rounded-lg border border-sky-200 bg-sky-50 p-3"><p class="text-[8px] font-black uppercase tracking-widest text-sky-600">Warning</p><p id="importCountWarning" class="mt-1 text-xl font-black text-sky-700">0</p></div>
+                        </div>
+                        <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200">
+                            <table class="min-w-full text-left">
+                                <thead class="bg-slate-50">
+                                    <tr class="text-[8px] font-black uppercase tracking-widest text-slate-400">
+                                        <th class="px-3 py-2">Excel Row</th><th class="px-3 py-2">Project Code</th><th class="px-3 py-2">Project Name</th>
+                                        <th class="px-3 py-2">Business Unit</th><th class="px-3 py-2">Sector</th><th class="px-3 py-2">Project Sector</th>
+                                        <th class="px-3 py-2">Start</th><th class="px-3 py-2">Finish</th><th class="px-3 py-2">Budget</th>
+                                        <th class="px-3 py-2">Status</th><th class="px-3 py-2">Details</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="projectImportPreviewBody" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                        <div class="mt-3 flex items-center justify-between">
+                            <p id="projectImportPreviewPage" class="text-[9px] font-bold text-slate-400"></p>
+                            <div class="flex gap-2">
+                                <button type="button" id="projectImportPrevPage" onclick="changeProjectImportPage(-1)" class="rounded-lg border border-slate-200 px-3 py-1.5 text-[9px] font-black text-slate-600">Previous</button>
+                                <button type="button" id="projectImportNextPage" onclick="changeProjectImportPage(1)" class="rounded-lg border border-slate-200 px-3 py-1.5 text-[9px] font-black text-slate-600">Next</button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section id="projectImportResultSection" class="mt-4 hidden rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
+                        <h4 class="text-sm font-black text-emerald-800">Import completed</h4>
+                        <div id="projectImportResultCounts" class="mt-2 grid grid-cols-3 gap-2"></div>
+                        <div class="mt-4 flex flex-wrap gap-2">
+                            <a href="{{ route('admin.projects.index') }}" class="rounded-lg bg-[#00515f] px-4 py-2 text-[9px] font-black uppercase tracking-widest text-white">View Imported Projects</a>
+                            <a id="projectImportErrorReport" href="#" class="hidden rounded-lg border border-slate-200 bg-white px-4 py-2 text-[9px] font-black uppercase tracking-widest text-slate-700">Download Error Report</a>
+                            <button type="button" onclick="resetProjectImportModal()" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-[9px] font-black uppercase tracking-widest text-slate-700">Import Another File</button>
+                        </div>
+                    </section>
+                </div>
+
+                <div class="flex flex-shrink-0 justify-end gap-2 rounded-b-2xl border-t border-slate-100 px-5 py-3">
+                    <button type="button" onclick="closeProjectImportModal()" class="rounded-lg border border-slate-200 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-slate-600">Close</button>
+                    <button type="button" id="projectImportSubmit" onclick="submitProjectImport()" disabled class="rounded-lg bg-[#00ADC5] px-5 py-2 text-[9px] font-black uppercase tracking-widest text-white shadow-sm disabled:cursor-not-allowed disabled:bg-slate-300">Import Projects</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Acronyms Modal -->
     <div id="acronymModal" class="hidden fixed inset-0 z-50 overflow-y-auto">
         <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:p-0">
@@ -671,6 +796,179 @@
     </div>
 
     <script>
+        let projectImportBatchId = null;
+        let projectImportRecords = [];
+        let projectImportPage = 1;
+        const projectImportPageSize = 10;
+
+        function openProjectImportModal() {
+            document.getElementById('projectImportModal').classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function closeProjectImportModal() {
+            document.getElementById('projectImportModal').classList.add('hidden');
+        }
+
+        function handleProjectImportDragOver(event) {
+            event.preventDefault();
+            event.currentTarget.classList.add('border-[#00ADC5]', 'bg-cyan-50');
+        }
+
+        function handleProjectImportDragLeave(event) {
+            event.preventDefault();
+            event.currentTarget.classList.remove('border-[#00ADC5]', 'bg-cyan-50');
+        }
+
+        function handleProjectImportDrop(event) {
+            event.preventDefault();
+            event.currentTarget.classList.remove('border-[#00ADC5]', 'bg-cyan-50');
+            if (event.dataTransfer.files.length) handleProjectImportFile(event.dataTransfer.files[0]);
+        }
+
+        function clearProjectImportFile() {
+            projectImportBatchId = null;
+            projectImportRecords = [];
+            projectImportPage = 1;
+            document.getElementById('projectImportFile').value = '';
+            document.getElementById('projectImportFileDetails').classList.add('hidden');
+            document.getElementById('projectImportFileDetails').classList.remove('flex');
+            document.getElementById('projectImportPreviewSection').classList.add('hidden');
+            document.getElementById('projectImportResultSection').classList.add('hidden');
+            document.getElementById('projectImportError').classList.add('hidden');
+            document.getElementById('projectImportSubmit').disabled = true;
+        }
+
+        function resetProjectImportModal() {
+            clearProjectImportFile();
+        }
+
+        async function handleProjectImportFile(file) {
+            if (!file) return;
+            const extension = file.name.split('.').pop()?.toLowerCase();
+            if (!['xlsx', 'xls'].includes(extension)) {
+                document.getElementById('projectImportError').textContent = 'Unsupported file format. Please upload an .xlsx or .xls file.';
+                document.getElementById('projectImportError').classList.remove('hidden');
+                return;
+            }
+            if (file.size > 20 * 1024 * 1024) {
+                document.getElementById('projectImportError').textContent = 'The file exceeds the 20 MB maximum upload size.';
+                document.getElementById('projectImportError').classList.remove('hidden');
+                return;
+            }
+
+            document.getElementById('projectImportError').classList.add('hidden');
+            document.getElementById('projectImportFileDetails').classList.remove('hidden');
+            document.getElementById('projectImportFileDetails').classList.add('flex');
+            document.getElementById('projectImportFilename').textContent = file.name;
+            document.getElementById('projectImportFilesize').textContent = `${(file.size / 1024).toFixed(1)} KB`;
+            document.getElementById('projectImportLoading').classList.remove('hidden');
+            document.getElementById('projectImportLoading').classList.add('flex');
+            document.getElementById('projectImportSubmit').disabled = true;
+            document.getElementById('projectImportPreviewSection').classList.add('hidden');
+
+            const formData = new FormData();
+            formData.append('file', file);
+            try {
+                const response = await fetch('{{ route('admin.projects.import.preview') }}', {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json' },
+                    body: formData
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || 'The workbook could not be processed.');
+
+                projectImportBatchId = data.batch_id;
+                projectImportRecords = data.records || [];
+                projectImportPage = 1;
+                document.getElementById('importCountTotal').textContent = data.counts.total;
+                document.getElementById('importCountValid').textContent = data.counts.valid;
+                document.getElementById('importCountInvalid').textContent = data.counts.invalid;
+                document.getElementById('importCountDuplicate').textContent = data.counts.duplicate;
+                document.getElementById('importCountWarning').textContent = data.counts.warning;
+                document.getElementById('projectImportPreviewSection').classList.remove('hidden');
+                document.getElementById('projectImportSubmit').disabled = !(data.counts.invalid === 0 && (data.counts.valid + data.counts.warning) > 0);
+                renderProjectImportPage();
+            } catch (error) {
+                document.getElementById('projectImportError').textContent = error.message;
+                document.getElementById('projectImportError').classList.remove('hidden');
+            } finally {
+                document.getElementById('projectImportLoading').classList.add('hidden');
+                document.getElementById('projectImportLoading').classList.remove('flex');
+            }
+        }
+
+        function renderProjectImportPage() {
+            const body = document.getElementById('projectImportPreviewBody');
+            const totalPages = Math.max(1, Math.ceil(projectImportRecords.length / projectImportPageSize));
+            projectImportPage = Math.min(projectImportPage, totalPages);
+            const start = (projectImportPage - 1) * projectImportPageSize;
+            const pageRecords = projectImportRecords.slice(start, start + projectImportPageSize);
+            body.innerHTML = pageRecords.map(record => {
+                const statusClasses = {
+                    Valid: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+                    Invalid: 'border-rose-200 bg-rose-50 text-rose-700',
+                    Duplicate: 'border-amber-200 bg-amber-50 text-amber-700',
+                    Warning: 'border-sky-200 bg-sky-50 text-sky-700',
+                };
+                const details = [...(record.errors || []), ...(record.warnings || [])].join(' ') || 'No issues';
+                return `<tr class="text-[10px] font-bold text-slate-700">
+                    <td class="px-3 py-2">${record.excel_row}</td><td class="px-3 py-2">${escapeProjectImportHtml(record.project_code)}</td>
+                    <td class="max-w-48 px-3 py-2">${escapeProjectImportHtml(record.project_name)}</td>
+                    <td class="px-3 py-2">${escapeProjectImportHtml(record.business_unit)}</td><td class="px-3 py-2">${escapeProjectImportHtml(record.sector)}</td>
+                    <td class="px-3 py-2">${escapeProjectImportHtml(record.project_type)}</td><td class="px-3 py-2">${record.baseline_start_date || '—'}</td>
+                    <td class="px-3 py-2">${record.baseline_finish_date || '—'}</td><td class="px-3 py-2">${record.contract_budget ?? '—'}</td>
+                    <td class="px-3 py-2"><span class="inline-flex rounded-full border px-2 py-1 text-[8px] font-black uppercase ${statusClasses[record.status] || ''}">${record.status}</span></td>
+                    <td class="min-w-48 px-3 py-2 text-[9px]">${escapeProjectImportHtml(details)}</td>
+                </tr>`;
+            }).join('');
+            document.getElementById('projectImportPreviewPage').textContent = `Page ${projectImportPage} of ${totalPages} · ${projectImportRecords.length} records`;
+            document.getElementById('projectImportPrevPage').disabled = projectImportPage <= 1;
+            document.getElementById('projectImportNextPage').disabled = projectImportPage >= totalPages;
+        }
+
+        function changeProjectImportPage(delta) {
+            projectImportPage += delta;
+            renderProjectImportPage();
+        }
+
+        function escapeProjectImportHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[character]);
+        }
+
+        async function submitProjectImport() {
+            if (!projectImportBatchId) return;
+            const submit = document.getElementById('projectImportSubmit');
+            submit.disabled = true;
+            submit.textContent = 'Importing...';
+            try {
+                const response = await fetch('{{ route('admin.projects.import.store') }}', {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json', 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ batch_id: projectImportBatchId })
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || 'The import could not be completed.');
+
+                document.getElementById('projectImportPreviewSection').classList.add('hidden');
+                document.getElementById('projectImportResultSection').classList.remove('hidden');
+                document.getElementById('projectImportResultCounts').innerHTML =
+                    `<div class="rounded-lg border border-slate-200 bg-white p-3"><p class="text-[8px] font-black uppercase text-slate-400">Processed</p><p class="text-lg font-black text-slate-900">${data.total}</p></div>` +
+                    `<div class="rounded-lg border border-emerald-200 bg-white p-3"><p class="text-[8px] font-black uppercase text-emerald-600">Imported</p><p class="text-lg font-black text-emerald-700">${data.successful}</p></div>` +
+                    `<div class="rounded-lg border border-amber-200 bg-white p-3"><p class="text-[8px] font-black uppercase text-amber-600">Skipped</p><p class="text-lg font-black text-amber-700">${data.skipped}</p></div>`;
+                if (data.skipped > 0) {
+                    const errorLink = document.getElementById('projectImportErrorReport');
+                    errorLink.href = `/admin/projects/import/${projectImportBatchId}/errors`;
+                    errorLink.classList.remove('hidden');
+                }
+            } catch (error) {
+                document.getElementById('projectImportError').textContent = error.message;
+                document.getElementById('projectImportError').classList.remove('hidden');
+            } finally {
+                submit.textContent = 'Import Projects';
+            }
+        }
+
         function openAcronymModal() {
             document.getElementById('acronymModal').classList.remove('hidden');
         }
@@ -783,6 +1081,7 @@
                 closeEditModal();
                 closeCreateModal();
                 closeAcronymModal();
+                closeProjectImportModal();
             }
         });
     </script>

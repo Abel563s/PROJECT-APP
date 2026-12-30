@@ -20,6 +20,8 @@ class Project extends Model
         'status',
         'project_type',
         'delivery_method',
+        'contract_document_type',
+        'payment_modality',
         'project_client',
         'consultant',
         'consultancy_sector',

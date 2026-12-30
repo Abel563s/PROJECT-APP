@@ -10,13 +10,23 @@ use App\Models\Issue;
 use App\Models\Project;
 use App\Models\ProjectRisk;
 use App\Models\ProjectRiskPool;
+use App\Models\ProjectImportBatch;
 use App\Models\RiskCategory;
 use App\Models\Sector;
 use App\Support\ProjectOrganizationFilters;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Str;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 
 class ProjectController extends Controller
 {
@@ -151,6 +161,8 @@ class ProjectController extends Controller
             'status' => 'nullable|in:in progress,suspended,completed',
             'project_type' => 'nullable|in:Building,Fit-Out,Infrastructure,Water & Energy,Mixed (Bui/Road),Mixed (Bui/Fit-Out)',
             'delivery_method' => 'nullable|in:DB,DBB,DB-LS,DB-ADM,DBB-ADM,DB-CP',
+            'contract_document_type' => 'nullable|in:PPA,FIDIC 1999,FIDIC 2017',
+            'payment_modality' => 'nullable|in:Lump Sum,Unit Rate,Remeasurement,Cost Plus,Target Cost,Milestone',
             'project_client' => 'nullable|string',
             'consultant' => 'nullable|string',
             'consultancy_sector' => 'nullable|in:Government,Private,Client / Engineering Team',
@@ -567,6 +579,8 @@ class ProjectController extends Controller
             'status' => 'nullable|in:in progress,suspended,completed',
             'project_type' => 'nullable|in:Building,Fit-Out,Infrastructure,Water & Energy,Mixed (Bui/Road),Mixed (Bui/Fit-Out)',
             'delivery_method' => 'nullable|in:DB,DBB,DB-LS,DB-ADM,DBB-ADM,DB-CP',
+            'contract_document_type' => 'nullable|in:PPA,FIDIC 1999,FIDIC 2017',
+            'payment_modality' => 'nullable|in:Lump Sum,Unit Rate,Remeasurement,Cost Plus,Target Cost,Milestone',
             'project_client' => 'nullable|string',
             'consultant' => 'nullable|string',
             'consultancy_sector' => 'nullable|in:Government,Private,Client / Engineering Team',
@@ -754,6 +768,10 @@ class ProjectController extends Controller
 
         if (request()->filled('action_status') && request('action_status') !== '') {
             $risks->where('action_status', request('action_status'));
+        }
+
+        if (request()->filled('materialized_date') && request('materialized_date') !== '') {
+            $risks->whereDate('materialized_date', request('materialized_date'));
         }
 
         $risks = $risks->latest()->paginate(15)->withQueryString();
@@ -1199,10 +1217,667 @@ class ProjectController extends Controller
     public function destroy(Project $project)
     {
         $this->authorize('delete', $project);
-
         $project->delete();
 
         return redirect()->route('admin.projects.index')->with('success', 'Project deleted successfully.');
+    }
+
+    public function importTemplate(Request $request)
+    {
+        $this->authorize('create', Project::class);
+
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Project Import');
+
+        $headers = [
+            'Project Code', 'Project Name', 'Business Unit', 'Sector', 'Project Sector',
+            'Delivery Method', 'Client', 'Consultant', 'Consultant Type', 'Scope',
+            'Contract Budget', 'Variation', 'Supplementary', 'Actual Amount at Completion',
+            'Planned Cost', 'Cost at Completion', 'Baseline Start Date', 'Baseline Finish Date',
+            'Revised Finish Date', 'Actual Start Date', 'Actual Finish Date', 'Revision Number',
+            'Closing Status', 'PPA Received Date', 'PA Received Date', 'FA Received Date',
+            'Project Status', 'Coordinator Names',
+        ];
+
+        foreach ($headers as $index => $header) {
+            $sheet->setCellValueByColumnAndRow($index + 1, 1, $header);
+        }
+
+        $mandatory = [1, 2, 5, 6, 27];
+        foreach ($headers as $index => $header) {
+            $column = $sheet->getColumnDimensionByColumn($index + 1);
+            $column->setWidth(max(18, min(36, strlen($header) + 4)));
+        }
+        $sheet->freezePane('A2');
+        $sheet->setAutoFilter('A1:AB1');
+        $headerStyle = [
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '00515F']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
+        ];
+        $sheet->getStyle('A1:AB1')->applyFromArray($headerStyle);
+        $sheet->getRowDimension(1)->setRowHeight(36);
+        foreach ($mandatory as $column) {
+            $sheet->getStyleByColumnAndRow($column, 1)->applyFromArray([
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '00ADC5']],
+            ]);
+        }
+
+        $sheet->fromArray([
+            '[EXAMPLE - REMOVE]', 'Example Project', 'Example Business Unit', 'Example Sector',
+            'Building', 'DBB', 'Example Client', '', 'Government', 'Example scope',
+            1000000, 0, 0, 1000000, 900000, 950000,
+            '2026-01-01', '2026-12-31', '', '2026-01-15', '', 'R1',
+            'Not Completed', '', '', '', 'in progress', '',
+        ], null, 'A2');
+
+        $sheet->getStyle('A2:AB2')->applyFromArray([
+            'font' => ['italic' => true, 'color' => ['rgb' => '64748B']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'F1F5F9']],
+        ]);
+
+        $projectTypes = ['Building', 'Fit-Out', 'Infrastructure', 'Water & Energy', 'Mixed (Bui/Road)', 'Mixed (Bui/Fit-Out)'];
+        $deliveryMethods = ['DB', 'DBB', 'DB-LS', 'DB-ADM', 'DBB-ADM', 'DB-CP'];
+        $statuses = ['in progress', 'suspended', 'completed'];
+        $closingStatuses = ['FA Received', 'PA Received', 'PPA Received', 'Snag / Di-Snag', 'Waiting for PA', 'Not Completed'];
+        $consultantTypes = ['Government', 'Private', 'Client / Engineering Team'];
+
+        $this->addTemplateListValidation($sheet, 'E2:E5000', $projectTypes);
+        $this->addTemplateListValidation($sheet, 'F2:F5000', $deliveryMethods);
+        $this->addTemplateListValidation($sheet, 'I2:I5000', $consultantTypes);
+        $this->addTemplateListValidation($sheet, 'W2:W5000', $closingStatuses);
+        $this->addTemplateListValidation($sheet, 'AA2:AA5000', $statuses);
+
+        $instructions = $spreadsheet->createSheet();
+        $instructions->setTitle('Instructions');
+        $instructions->setCellValue('A1', 'Project Import Instructions');
+        $instructions->mergeCells('A1:B1');
+        $instructions->getStyle('A1:B1')->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 14],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '00515F']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
+        ]);
+        $instructionRows = [
+            ['Mandatory fields', 'Project Code, Project Name, Project Sector, Delivery Method and Project Status.'],
+            ['Dates', 'Use YYYY-MM-DD, for example 2026-12-31.'],
+            ['Numbers', 'Use plain numbers without currency symbols or thousands separators.'],
+            ['Business Unit', 'Enter the exact active Business Unit name shown in Reference Data.'],
+            ['Sector', 'Enter the exact active Sector name shown in Reference Data and ensure it belongs to the selected Business Unit.'],
+            ['Duplicate prevention', 'Project Code and repeated codes/names in this file are checked before import. Existing codes are never overwritten.'],
+            ['Sample row', 'Remove or replace row 2. Rows beginning with [EXAMPLE - REMOVE] are never imported.'],
+            ['Coordinators', 'Enter one or more existing user names separated by semicolons. Unknown names will be reported.'],
+            ['Upload', 'Save the completed workbook as .xlsx or .xls, then upload it from the Import Projects modal.'],
+        ];
+        $instructions->fromArray($instructionRows, null, 'A3');
+        $instructions->getStyle('A3:A11')->getFont()->setBold(true);
+        $instructions->getColumnDimension('A')->setWidth(24);
+        $instructions->getColumnDimension('B')->setWidth(100);
+        $instructions->getStyle('A3:B11')->getAlignment()->setWrapText(true);
+        $instructions->freezePane('A3');
+
+        $reference = $spreadsheet->createSheet();
+        $reference->setTitle('Reference Data');
+        $reference->setCellValue('A1', 'Business Units');
+        $reference->setCellValue('B1', 'Sectors');
+        $reference->setCellValue('C1', 'Project Sectors');
+        $reference->setCellValue('D1', 'Delivery Methods');
+        $reference->setCellValue('E1', 'Project Statuses');
+        $reference->setCellValue('F1', 'Closing Statuses');
+        $reference->setCellValue('G1', 'Consultant Types');
+
+        $businessUnits = BusinessUnit::active()->orderBy('name')->get();
+        $sectors = Sector::active()->orderBy('name')->get();
+        $referenceRows = max(
+            $businessUnits->count(),
+            $sectors->count(),
+            count($projectTypes),
+            count($deliveryMethods),
+            count($statuses),
+            count($closingStatuses),
+            count($consultantTypes)
+        );
+        for ($i = 0; $i < $referenceRows; $i++) {
+            $row = $i + 2;
+            $reference->setCellValue("A{$row}", $businessUnits[$i]->name ?? '');
+            $sector = $sectors[$i] ?? null;
+            $reference->setCellValue("B{$row}", $sector ? $sector->name : '');
+            $reference->setCellValue("C{$row}", $projectTypes[$i] ?? '');
+            $reference->setCellValue("D{$row}", $deliveryMethods[$i] ?? '');
+            $reference->setCellValue("E{$row}", $statuses[$i] ?? '');
+            $reference->setCellValue("F{$row}", $closingStatuses[$i] ?? '');
+            $reference->setCellValue("G{$row}", $consultantTypes[$i] ?? '');
+        }
+        $reference->getStyle('A1:G1')->applyFromArray($headerStyle);
+        foreach (range('A', 'G') as $column) {
+            $reference->getColumnDimension($column)->setWidth(28);
+        }
+        $reference->freezePane('A2');
+
+        $this->setSpreadsheetMetadata($spreadsheet);
+        $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
+        $tempFile = tempnam(sys_get_temp_dir(), 'project-template-');
+        $writer->save($tempFile);
+
+        return response()->download($tempFile, 'Project_Import_Template.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    public function importPreview(Request $request)
+    {
+        $this->authorize('create', Project::class);
+
+        $validated = $request->validate([
+            'file' => ['required', 'file', 'max:20480', 'mimes:xlsx,xls'],
+        ]);
+
+        $batchId = (string) Str::uuid();
+        $filename = $validated['file']->getClientOriginalName();
+        $storedPath = 'project-imports/' . $batchId . '.' . strtolower($validated['file']->getClientOriginalExtension());
+        Storage::disk('local')->putFileAs('project-imports', $validated['file'], $batchId . '.' . strtolower($validated['file']->getClientOriginalExtension()));
+
+        try {
+            $spreadsheet = IOFactory::load($validated['file']->getRealPath());
+            $sheet = $spreadsheet->getSheetByName('Project Import') ?? $spreadsheet->getActiveSheet();
+            $rows = $sheet->toArray(null, true, true, true);
+        } catch (\Throwable $exception) {
+            Storage::disk('local')->delete($storedPath);
+            return response()->json([
+                'message' => 'The Excel file could not be read. Please use a valid .xlsx or .xls file.',
+            ], 422);
+        }
+
+        $headerRow = $rows[1] ?? [];
+        $headers = [];
+        foreach ($headerRow as $column => $value) {
+            $headers[$this->normalizeHeader((string) $value)] = $column;
+        }
+
+        $requiredHeaders = [
+            'project code', 'project name', 'project sector', 'delivery method', 'project status',
+        ];
+        $missingHeaders = array_values(array_filter($requiredHeaders, fn ($header) => ! isset($headers[$header])));
+        if ($missingHeaders) {
+            Storage::disk('local')->delete($storedPath);
+            return response()->json([
+                'message' => 'The uploaded workbook has missing required columns: ' . implode(', ', array_map('ucfirst', $missingHeaders)),
+            ], 422);
+        }
+
+        $records = [];
+        $seenCodes = [];
+        $seenNames = [];
+        $existingCodes = Project::whereNotNull('project_code')->pluck('project_code')->map(fn ($code) => strtoupper(trim((string) $code)))->flip();
+        $existingNames = Project::pluck('project_name')->map(fn ($name) => strtolower(trim((string) $name)))->flip();
+
+        for ($rowNumber = 2; $rowNumber <= max(array_keys($rows)); $rowNumber++) {
+            $row = $rows[$rowNumber] ?? [];
+            if ($this->rowIsEmpty($row)) {
+                continue;
+            }
+
+            $projectCode = trim((string) ($row[$headers['project code']] ?? ''));
+            $projectName = trim((string) ($row[$headers['project name']] ?? ''));
+            $errors = [];
+            $warnings = [];
+
+            if (Str::startsWith(strtoupper($projectCode), '[EXAMPLE') || Str::startsWith(strtoupper($projectName), 'EXAMPLE')) {
+                continue;
+            }
+
+            $businessUnitName = trim((string) ($row[$headers['business unit'] ?? 'ZZ'] ?? ''));
+            $sectorName = trim((string) ($row[$headers['sector'] ?? 'ZZ'] ?? ''));
+            $projectType = trim((string) ($row[$headers['project sector']] ?? ''));
+            $deliveryMethod = trim((string) ($row[$headers['delivery method']] ?? ''));
+            $status = strtolower(trim((string) ($row[$headers['project status']] ?? '')));
+            $actualFinish = $this->parseExcelDate($row[$headers['actual finish date'] ?? 'ZZ'] ?? null);
+
+            if ($projectCode === '') {
+                $errors[] = 'Project Code is required.';
+            }
+            if ($projectName === '') {
+                $errors[] = 'Project Name is required.';
+            }
+            if (! in_array($projectType, ['Building', 'Fit-Out', 'Infrastructure', 'Water & Energy', 'Mixed (Bui/Road)', 'Mixed (Bui/Fit-Out)'], true)) {
+                $errors[] = 'Project Sector is invalid.';
+            }
+            if (! in_array($deliveryMethod, ['DB', 'DBB', 'DB-LS', 'DB-ADM', 'DBB-ADM', 'DB-CP'], true)) {
+                $errors[] = 'Delivery Method is invalid.';
+            }
+            if (! in_array($status, ['in progress', 'suspended', 'completed'], true)) {
+                $errors[] = 'Project Status must be In Progress, Suspended or Completed.';
+            }
+            $consultancySector = trim((string) ($row[$headers['consultant type'] ?? 'ZZ'] ?? ''));
+            if ($consultancySector !== '' && ! in_array($consultancySector, ['Government', 'Private', 'Client / Engineering Team'], true)) {
+                $errors[] = 'Consultant Type is invalid.';
+            }
+            $closingStatus = trim((string) ($row[$headers['closing status'] ?? 'ZZ'] ?? ''));
+            if ($closingStatus !== '' && ! in_array($closingStatus, ['FA Received', 'PA Received', 'PPA Received', 'Snag / Di-Snag', 'Waiting for PA', 'Not Completed'], true)) {
+                $errors[] = 'Closing Status is invalid.';
+            }
+
+            $businessUnitId = null;
+            $sectorId = null;
+            $user = $request->user();
+            if ($user->isAdmin()) {
+                $businessUnitId = $user->business_unit_id;
+                if (! $businessUnitId) {
+                    $errors[] = 'Your account is not assigned to a Business Unit.';
+                } elseif ($businessUnitName !== '' && strcasecmp($businessUnitName, (string) $user->businessUnit?->name) !== 0) {
+                    $errors[] = 'Business Unit must match your assigned Business Unit.';
+                }
+            } elseif ($user->isSuperadmin()) {
+                $businessUnit = BusinessUnit::active()->whereRaw('LOWER(name) = ?', [strtolower($businessUnitName)])->first();
+                if (! $businessUnit) {
+                    $errors[] = 'Business Unit is invalid or inactive.';
+                } else {
+                    $businessUnitId = $businessUnit->id;
+                }
+            }
+
+            if ($sectorName !== '') {
+                $sectorQuery = Sector::active()->whereRaw('LOWER(name) = ?', [strtolower($sectorName)]);
+                if ($businessUnitId) {
+                    $sectorQuery->where('business_unit_id', $businessUnitId);
+                }
+                $sector = $sectorQuery->first();
+                if (! $sector) {
+                    $errors[] = 'Sector is invalid or does not belong to the Business Unit.';
+                } else {
+                    $sectorId = $sector->id;
+                }
+            } elseif ($businessUnitId) {
+                $warnings[] = 'Sector was not provided.';
+            }
+
+            foreach ([
+                'baseline start date',
+                'baseline finish date',
+                'revised finish date',
+                'actual start date',
+                'actual finish date',
+                'ppa received date',
+                'pa received date',
+                'fa received date',
+            ] as $dateHeader) {
+                $rawDate = $row[$headers[$dateHeader] ?? 'ZZ'] ?? null;
+                if ($rawDate !== null && trim((string) $rawDate) !== '') {
+                    $parsed = $this->parseExcelDate($rawDate);
+                    if (! $parsed) {
+                        $errors[] = 'Invalid date in ' . ucwords($dateHeader) . '. Use YYYY-MM-DD.';
+                    }
+                }
+            }
+
+            foreach ([
+                'contract budget', 'variation', 'supplementary', 'actual amount at completion',
+                'planned cost', 'cost at completion',
+            ] as $numberHeader) {
+                $rawNumber = $row[$headers[$numberHeader] ?? 'ZZ'] ?? null;
+                if ($rawNumber !== null && trim((string) $rawNumber) !== '' && ! is_numeric(str_replace(',', '', (string) $rawNumber))) {
+                    $errors[] = 'Invalid number in ' . ucwords($numberHeader) . '.';
+                }
+            }
+
+            $baselineStart = $this->parseExcelDate($row[$headers['baseline start date'] ?? 'ZZ'] ?? null);
+            $baselineFinish = $this->parseExcelDate($row[$headers['baseline finish date'] ?? 'ZZ'] ?? null);
+            if ($baselineStart && $baselineFinish && $baselineFinish < $baselineStart) {
+                $warnings[] = 'Baseline Finish Date is earlier than Baseline Start Date.';
+            }
+
+            $codeKey = strtoupper($projectCode);
+            $nameKey = strtolower($projectName);
+            $duplicate = false;
+            if ($projectCode !== '' && (isset($existingCodes[$codeKey]) || isset($seenCodes[$codeKey]))) {
+                $duplicate = true;
+                $errors[] = 'Duplicate Project Code. This code already exists or appears earlier in the file.';
+            }
+            if ($projectName !== '' && isset($seenNames[$nameKey])) {
+                $duplicate = true;
+                $errors[] = 'Duplicate Project Name appears earlier in this file.';
+            } elseif ($projectName !== '' && isset($existingNames[$nameKey])) {
+                $warnings[] = 'A project with this name already exists.';
+            }
+            if ($projectCode !== '') {
+                $seenCodes[$codeKey] = true;
+            }
+            if ($projectName !== '') {
+                $seenNames[$nameKey] = true;
+            }
+
+            $coordinatorNames = trim((string) ($row[$headers['coordinator names'] ?? 'ZZ'] ?? ''));
+            $coordinatorIds = [];
+            if ($coordinatorNames !== '') {
+                foreach (preg_split('/[;,]/', $coordinatorNames) as $coordinatorName) {
+                    $coordinatorName = trim($coordinatorName);
+                    if ($coordinatorName === '') continue;
+                    $coordinator = \App\Models\User::where('role', 'user')->whereRaw('LOWER(name) = ?', [strtolower($coordinatorName)])->first();
+                    if (! $coordinator) {
+                        $errors[] = 'Coordinator not found: ' . $coordinatorName . '.';
+                    } else {
+                        $coordinatorIds[] = $coordinator->id;
+                    }
+                }
+            }
+
+            $statusLabel = $errors ? 'Invalid' : ($duplicate ? 'Duplicate' : ($warnings ? 'Warning' : 'Valid'));
+            $records[] = [
+                'excel_row' => $rowNumber,
+                'project_code' => $projectCode,
+                'project_name' => $projectName,
+                'business_unit' => $businessUnitName,
+                'sector' => $sectorName,
+                'project_type' => $projectType,
+                'project_manager' => trim((string) ($row[$headers['project manager'] ?? 'ZZ'] ?? '')),
+                'baseline_start_date' => $this->parseExcelDate($row[$headers['baseline start date'] ?? 'ZZ'] ?? null),
+                'baseline_finish_date' => $this->parseExcelDate($row[$headers['baseline finish date'] ?? 'ZZ'] ?? null),
+                'contract_budget' => $this->excelNumber($row[$headers['contract budget'] ?? 'ZZ'] ?? null),
+                'status' => $statusLabel,
+                'errors' => array_values(array_unique($errors)),
+                'warnings' => array_values(array_unique($warnings)),
+                'import_data' => $this->buildImportData($row, $headers, $businessUnitId, $sectorId, $coordinatorIds, $status),
+            ];
+        }
+
+        $batch = ProjectImportBatch::create([
+            'batch_id' => $batchId,
+            'uploaded_by' => $request->user()->id,
+            'filename' => $filename,
+            'total_records' => count($records),
+            'successful_records' => 0,
+            'failed_records' => 0,
+            'skipped_records' => 0,
+            'status' => 'previewed',
+        ]);
+
+        Cache::put('project-import-preview:' . $batchId, [
+            'user_id' => $request->user()->id,
+            'stored_path' => $storedPath,
+            'records' => $records,
+        ], now()->addHour());
+
+        $counts = [
+            'total' => count($records),
+            'valid' => count(array_filter($records, fn ($record) => $record['status'] === 'Valid')),
+            'invalid' => count(array_filter($records, fn ($record) => $record['status'] === 'Invalid')),
+            'duplicate' => count(array_filter($records, fn ($record) => $record['status'] === 'Duplicate')),
+            'warning' => count(array_filter($records, fn ($record) => $record['status'] === 'Warning')),
+        ];
+
+        return response()->json([
+            'batch_id' => $batchId,
+            'filename' => $filename,
+            'size' => $validated['file']->getSize(),
+            'counts' => $counts,
+            'records' => $records,
+        ]);
+    }
+
+    public function importStore(Request $request)
+    {
+        $this->authorize('create', Project::class);
+        $request->validate(['batch_id' => ['required', 'uuid']]);
+
+        $batchId = $request->input('batch_id');
+        $batch = ProjectImportBatch::where('batch_id', $batchId)
+            ->where('uploaded_by', $request->user()->id)
+            ->firstOrFail();
+
+        $preview = Cache::get('project-import-preview:' . $batchId);
+        if (! $preview || ($preview['user_id'] ?? null) !== $request->user()->id) {
+            return response()->json(['message' => 'This import preview has expired. Upload the file again.'], 422);
+        }
+        if ($batch->status === 'completed') {
+            return response()->json(['message' => 'This batch has already been imported.'], 409);
+        }
+
+        $records = $preview['records'] ?? [];
+        $invalidCount = count(array_filter($records, fn ($record) => $record['status'] === 'Invalid'));
+        $validRecords = array_values(array_filter($records, fn ($record) => in_array($record['status'], ['Valid', 'Warning'], true)));
+        $skippedRecords = array_values(array_filter($records, fn ($record) => in_array($record['status'], ['Duplicate', 'Invalid'], true)));
+
+        if ($invalidCount > 0) {
+            return response()->json([
+                'message' => 'The file contains invalid records. Correct the file and upload it again.',
+                'invalid_count' => $invalidCount,
+            ], 422);
+        }
+        if (! count($validRecords)) {
+            return response()->json(['message' => 'There are no valid records to import.'], 422);
+        }
+
+        $claimed = ProjectImportBatch::whereKey($batch->id)
+            ->where('status', 'previewed')
+            ->update(['status' => 'importing']);
+        if (! $claimed) {
+            return response()->json(['message' => 'This batch is already being processed.'], 409);
+        }
+        $batch->refresh();
+
+        $errorReport = [];
+        $successCount = 0;
+        try {
+            DB::transaction(function () use ($validRecords, &$successCount, &$errorReport) {
+                foreach ($validRecords as $record) {
+                    try {
+                        $project = Project::create($record['import_data']);
+                        $project->coordinators()->sync($record['import_data']['coordinator_ids'] ?? []);
+                        $successCount++;
+                    } catch (\Throwable $exception) {
+                        $errorReport[] = [
+                            'excel_row' => $record['excel_row'],
+                            'project_code' => $record['project_code'],
+                            'project_name' => $record['project_name'],
+                            'status' => 'Failed',
+                            'reason' => 'The database rejected this project during the transaction.',
+                        ];
+                        throw $exception;
+                    }
+                }
+            });
+        } catch (\Throwable $exception) {
+            $batch->update([
+                'status' => 'failed',
+                'successful_records' => 0,
+                'failed_records' => count($validRecords),
+                'skipped_records' => count($skippedRecords),
+                'error_report' => $errorReport ?: [[
+                    'excel_row' => null,
+                    'project_code' => '',
+                    'project_name' => '',
+                    'status' => 'Failed',
+                    'reason' => 'The import transaction failed and no projects were created.',
+                ]],
+            ]);
+            return response()->json([
+                'message' => 'The import could not be completed. No projects were created.',
+                'batch_id' => $batchId,
+            ], 422);
+        }
+
+        foreach ($skippedRecords as $record) {
+            $errorReport[] = [
+                'excel_row' => $record['excel_row'],
+                'project_code' => $record['project_code'],
+                'project_name' => $record['project_name'],
+                'status' => $record['status'],
+                'reason' => implode(' ', array_merge($record['errors'], $record['warnings'])),
+            ];
+        }
+
+        $batch->update([
+            'status' => 'completed',
+            'total_records' => count($records),
+            'successful_records' => $successCount,
+            'failed_records' => 0,
+            'skipped_records' => count($skippedRecords),
+            'error_report' => $errorReport,
+        ]);
+
+        Cache::forget('project-import-preview:' . $batchId);
+        Storage::disk('local')->delete($preview['stored_path'] ?? '');
+
+        return response()->json([
+            'batch_id' => $batchId,
+            'total' => count($records),
+            'successful' => $successCount,
+            'failed' => 0,
+            'skipped' => count($skippedRecords),
+            'status' => 'completed',
+        ]);
+    }
+
+    public function importErrors(Request $request, string $batchId)
+    {
+        $this->authorize('create', Project::class);
+        $batch = ProjectImportBatch::where('batch_id', $batchId)
+            ->where('uploaded_by', $request->user()->id)
+            ->firstOrFail();
+
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Import Error Report');
+        $sheet->fromArray(['Excel Row Number', 'Project Code', 'Project Name', 'Status', 'Reason'], null, 'A1');
+        $sheet->getStyle('A1:E1')->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '00515F']],
+        ]);
+
+        $row = 2;
+        foreach (($batch->error_report ?? []) as $error) {
+            $sheet->fromArray([
+                $error['excel_row'] ?? '',
+                $error['project_code'] ?? '',
+                $error['project_name'] ?? '',
+                $error['status'] ?? '',
+                $error['reason'] ?? '',
+            ], null, 'A' . $row);
+            $row++;
+        }
+        foreach (range('A', 'E') as $column) {
+            $sheet->getColumnDimension($column)->setAutoSize(true);
+        }
+        $sheet->freezePane('A2');
+
+        $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
+        $tempFile = tempnam(sys_get_temp_dir(), 'project-import-errors-');
+        $writer->save($tempFile);
+
+        return response()->download($tempFile, 'Project_Import_Error_Report.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    private function normalizeHeader(string $header): string
+    {
+        return strtolower(trim(preg_replace('/[^a-zA-Z0-9]+/', ' ', $header)));
+    }
+
+    private function rowIsEmpty(array $row): bool
+    {
+        foreach ($row as $value) {
+            if ($value !== null && trim((string) $value) !== '') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private function excelNumber($value): ?float
+    {
+        if ($value === null || trim((string) $value) === '') {
+            return null;
+        }
+        return is_numeric(str_replace(',', '', (string) $value)) ? (float) str_replace(',', '', (string) $value) : null;
+    }
+
+    private function parseExcelDate($value): ?string
+    {
+        if ($value === null || trim((string) $value) === '') {
+            return null;
+        }
+        if (is_numeric($value)) {
+            try {
+                return ExcelDate::excelToDateTimeObject((float) $value)->format('Y-m-d');
+            } catch (\Throwable $exception) {
+                return null;
+            }
+        }
+        try {
+            return Carbon::parse(trim((string) $value))->format('Y-m-d');
+        } catch (\Throwable $exception) {
+            return null;
+        }
+    }
+
+    private function buildImportData(array $row, array $headers, ?int $businessUnitId, ?int $sectorId, array $coordinatorIds, string $status): array
+    {
+        $value = function (string $header) use ($row, $headers) {
+            return $row[$headers[$header] ?? 'ZZ'] ?? null;
+        };
+
+        $actualFinish = $this->parseExcelDate($value('actual finish date'));
+        if ($actualFinish) {
+            $status = 'completed';
+        } elseif (! in_array($status, ['in progress', 'suspended', 'completed'], true)) {
+            $status = 'in progress';
+        }
+
+        $data = [
+            'project_code' => trim((string) $value('project code')),
+            'project_name' => trim((string) $value('project name')),
+            'business_unit_id' => $businessUnitId,
+            'sector_id' => $sectorId,
+            'project_type' => trim((string) $value('project sector')),
+            'delivery_method' => trim((string) $value('delivery method')),
+            'project_client' => trim((string) ($value('client') ?? '')) ?: null,
+            'consultant' => trim((string) ($value('consultant') ?? '')) ?: null,
+            'consultancy_sector' => trim((string) ($value('consultant type') ?? '')) ?: null,
+            'scope' => trim((string) ($value('scope') ?? '')) ?: null,
+            'contract_budget' => $this->excelNumber($value('contract budget')),
+            'variation' => $this->excelNumber($value('variation')),
+            'supplementary' => $this->excelNumber($value('supplementary')),
+            'budget_at_completion' => $this->excelNumber($value('actual amount at completion')),
+            'total_allowable_cost' => $this->excelNumber($value('planned cost')),
+            'cost_at_completion' => $this->excelNumber($value('cost at completion')),
+            'baseline_start_date' => $this->parseExcelDate($value('baseline start date')),
+            'baseline_finish_date' => $this->parseExcelDate($value('baseline finish date')),
+            'approved_eot' => $this->parseExcelDate($value('revised finish date')),
+            'actual_start_date' => $this->parseExcelDate($value('actual start date')),
+            'actual_finish_date' => $actualFinish,
+            'revision_number' => trim((string) ($value('revision number') ?? '')) ?: null,
+            'closing_status' => trim((string) ($value('closing status') ?? '')) ?: null,
+            'ppa_received_at' => $this->parseExcelDate($value('ppa received date')),
+            'pa_received_at' => $this->parseExcelDate($value('pa received date')),
+            'fa_received_at' => $this->parseExcelDate($value('fa received date')),
+            'status' => $status,
+            'coordinator_ids' => array_values(array_unique($coordinatorIds)),
+        ];
+
+        return $data;
+    }
+
+    private function addTemplateListValidation($sheet, string $range, array $items): void
+    {
+        $validation = new DataValidation();
+        $validation->setType(DataValidation::TYPE_LIST);
+        $validation->setErrorStyle(DataValidation::STYLE_STOP);
+        $validation->setAllowBlank(true);
+        $validation->setShowInputMessage(true);
+        $validation->setShowErrorMessage(true);
+        $validation->setErrorTitle('Invalid value');
+        $validation->setError('Select a value from the drop-down list.');
+        $validation->setFormula1('"' . implode(',', $items) . '"');
+        $sheet->setDataValidation($range, $validation);
+    }
+
+    private function setSpreadsheetMetadata(Spreadsheet $spreadsheet): void
+    {
+        $properties = $spreadsheet->getProperties();
+        $properties->setCreator('EEC Project Portfolio');
+        $properties->setTitle('Project Import Template');
+        $properties->setSubject('Official Excel template for project imports');
     }
 
     public function nextCode(Request $request)
