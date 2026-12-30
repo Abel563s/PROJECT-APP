@@ -302,9 +302,9 @@ $scheduleStatus = 'On Schedule';
                 <p class="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1">Revised Duration</p>
                 <p class="text-xs font-black text-slate-900">{{ $revisedDurationDays ?? '---' }} days</p>
             </div>
-            @if($project->status === 'in progress' && $project->actual_start_date)
+            @if($project->status === 'in progress' && $project->baseline_start_date)
             @php
-                $elapsedDays = abs(\Carbon\Carbon::today()->diffInDays($project->actual_start_date)) + 1;
+                $elapsedDays = abs(\Carbon\Carbon::today()->diffInDays($project->baseline_start_date));
                 $baselineDuration = null;
                 if ($project->baseline_start_date && $project->baseline_finish_date) {
                     $baselineDuration = abs($project->baseline_finish_date->diffInDays($project->baseline_start_date));
