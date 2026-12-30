@@ -445,7 +445,7 @@
 
         function initResponsiblePersonToggle(container) {
             const actionBySelect = container.querySelector('select[name="action_by"]');
-            const responsiblePersonWrapper = container.getElementById('responsible_person_wrapper');
+            const responsiblePersonWrapper = container.querySelector('#responsible_person_wrapper');
             const responsiblePersonInput = container.querySelector('input[name="responsible_person"]');
             if (!actionBySelect || !responsiblePersonWrapper) return;
 
