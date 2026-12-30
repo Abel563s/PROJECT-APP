@@ -244,7 +244,7 @@
                     <option value="PPA Received" {{ $project->closing_status == 'PPA Received' ? 'selected' : '' }}>PPA Received</option>
                     <option value="Snag / Di-Snag" {{ $project->closing_status == 'Snag / Di-Snag' ? 'selected' : '' }}>Snag / Di-Snag</option>
                     <option value="Waiting for PA" {{ $project->closing_status == 'Waiting for PA' ? 'selected' : '' }}>Waiting for PA</option>
-                    <option value="Not Completed" {{ $project->closing_status == 'Not Completed' ? 'selected' : '' }}>Not Completed</option>
+                    <option value="Not Completed" {{ $project->closing_status == 'Not Completed' || !$project->closing_status ? 'selected' : '' }}>Not Completed</option>
                 </select>
             </div>
             <div class="space-y-1">

@@ -238,7 +238,7 @@
                     <option value="PPA Received">PPA Received</option>
                     <option value="Snag / Di-Snag">Snag / Di-Snag</option>
                     <option value="Waiting for PA">Waiting for PA</option>
-                    <option value="Not Completed">Not Completed</option>
+                    <option value="Not Completed" selected>Not Completed</option>
                 </select>
             </div>
             <div class="space-y-1">
