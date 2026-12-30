@@ -25,6 +25,7 @@ class Issue extends Model
         'action_plan',
         'planned_resolution_date',
         'action_by',
+        'responsible_person',
         'last_updated_date',
         'issue_closed_date',
         'remark',

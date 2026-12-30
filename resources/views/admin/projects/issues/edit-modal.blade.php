@@ -139,7 +139,32 @@
             </div>
             <div class="space-y-1">
                 <label class="text-[8px] font-black text-slate-400 uppercase tracking-widest">Action By</label>
-                <input type="text" name="action_by" value="{{ $issue->action_by }}"
+                <select name="action_by" required
+                    class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-[10px] font-bold text-slate-700 focus:ring-2 focus:ring-amber-100/50 focus:bg-white focus:border-[#00ADC5]/20 transition-all cursor-pointer">
+                    <option value="">Select Action By</option>
+                    <option value="Commercial" {{ $issue->action_by === 'Commercial' ? 'selected' : '' }}>Commercial</option>
+                    <option value="Design" {{ $issue->action_by === 'Design' ? 'selected' : '' }}>Design</option>
+                    <option value="IT" {{ $issue->action_by === 'IT' ? 'selected' : '' }}>IT</option>
+                    <option value="HR" {{ $issue->action_by === 'HR' ? 'selected' : '' }}>HR</option>
+                    <option value="Finance" {{ $issue->action_by === 'Finance' ? 'selected' : '' }}>Finance</option>
+                    <option value="Tender & Estimation" {{ $issue->action_by === 'Tender & Estimation' ? 'selected' : '' }}>Tender & Estimation</option>
+                    <option value="Building" {{ $issue->action_by === 'Building' ? 'selected' : '' }}>Building</option>
+                    <option value="HSE" {{ $issue->action_by === 'HSE' ? 'selected' : '' }}>HSE</option>
+                    <option value="Legal" {{ $issue->action_by === 'Legal' ? 'selected' : '' }}>Legal</option>
+                    <option value="Logistics" {{ $issue->action_by === 'Logistics' ? 'selected' : '' }}>Logistics</option>
+                    <option value="MEP" {{ $issue->action_by === 'MEP' ? 'selected' : '' }}>MEP</option>
+                    <option value="Operation" {{ $issue->action_by === 'Operation' ? 'selected' : '' }}>Operation</option>
+                    <option value="Partnering" {{ $issue->action_by === 'Partnering' ? 'selected' : '' }}>Partnering</option>
+                    <option value="Plant & Equipment" {{ $issue->action_by === 'Plant & Equipment' ? 'selected' : '' }}>Plant & Equipment</option>
+                    <option value="Procurement" {{ $issue->action_by === 'Procurement' ? 'selected' : '' }}>Procurement</option>
+                    <option value="QAQC" {{ $issue->action_by === 'QAQC' ? 'selected' : '' }}>QAQC</option>
+                    <option value="Office Management" {{ $issue->action_by === 'Office Management' ? 'selected' : '' }}>Office Management</option>
+                    <option value="Store" {{ $issue->action_by === 'Store' ? 'selected' : '' }}>Store</option>
+                </select>
+            </div>
+            <div id="responsible_person_wrapper" class="{{ old('responsible_person', $issue->responsible_person) ? '' : 'hidden' }} space-y-1">
+                <label class="text-[8px] font-black text-slate-400 uppercase tracking-widest">Responsible Person</label>
+                <input type="text" name="responsible_person" value="{{ old('responsible_person', $issue->responsible_person) }}"
                     class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-[10px] font-bold text-slate-700 focus:ring-2 focus:ring-amber-100/50 focus:bg-white focus:border-[#00ADC5]/20 transition-all">
             </div>
             <div class="space-y-1">
@@ -160,5 +185,4 @@
             class="px-6 py-2 bg-[#00ADC5] text-white rounded-lg font-black text-[10px] uppercase tracking-widest hover:bg-[#00ADC5]/90 transition-all shadow-lg shadow-cyan-500/20">
             Update Issue
         </button>
-    </div>
-</form>
+    </form>

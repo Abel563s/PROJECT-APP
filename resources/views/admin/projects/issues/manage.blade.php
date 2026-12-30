@@ -440,6 +440,25 @@
             }
 
             updateTimestamp();
+            if (activeModal) initResponsiblePersonToggle(activeModal);
+        }
+
+        function initResponsiblePersonToggle(container) {
+            const actionBySelect = container.querySelector('select[name="action_by"]');
+            const responsiblePersonWrapper = container.getElementById('responsible_person_wrapper');
+            const responsiblePersonInput = container.querySelector('input[name="responsible_person"]');
+            if (!actionBySelect || !responsiblePersonWrapper) return;
+
+            function toggleResponsiblePerson() {
+                const hasSelection = actionBySelect.value !== '';
+                responsiblePersonWrapper.classList.toggle('hidden', !hasSelection);
+                if (!hasSelection) {
+                    responsiblePersonInput.value = '';
+                }
+            }
+
+            actionBySelect.addEventListener('change', toggleResponsiblePerson);
+            toggleResponsiblePerson();
         }
 
         function openViewModal(id) {

@@ -235,6 +235,7 @@ class IssueController extends Controller
             'action_plan' => 'nullable|string',
             'planned_resolution_date' => 'nullable|date',
             'action_by' => 'nullable|string|max:255',
+            'responsible_person' => 'nullable|string|max:255',
             'issue_closed_date' => 'nullable|date',
             'remark' => 'nullable|string',
         ]);
@@ -303,6 +304,7 @@ class IssueController extends Controller
             'action_plan' => 'nullable|string',
             'planned_resolution_date' => 'nullable|date',
             'action_by' => 'nullable|string|max:255',
+            'responsible_person' => 'nullable|string|max:255',
             'issue_closed_date' => 'nullable|date',
             'remark' => 'nullable|string',
         ]);

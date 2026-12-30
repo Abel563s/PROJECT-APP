@@ -675,7 +675,7 @@ class ProjectController extends Controller
             ->withCount(['risks as opportunity_risk' => fn ($q) => $q->where('risk_type', 'Opportunity')])
             ->withCount(['risks as open_risk' => fn ($q) => $q->where('action_status', 'Risk')])
             ->withCount(['risks as in_progress_risk' => fn ($q) => $q->where('action_status', 'Issue')])
-            ->withCount(['risks as closed_risk' => fn ($q) => $q->where('action_status', 'Resolved')]);
+            ->withCount(['risks as closed_risk' => fn ($q) => $q->where('action_status', 'Issue resolved')]);
         ProjectOrganizationFilters::apply($query, $request, true);
 
         if ($request->filled('search')) {
@@ -779,7 +779,7 @@ class ProjectController extends Controller
             'total' => ProjectRisk::where('project_id', $project->id)->count(),
             'risk' => ProjectRisk::where('project_id', $project->id)->where('action_status', 'Risk')->count(),
             'issue' => ProjectRisk::where('project_id', $project->id)->where('action_status', 'Issue')->count(),
-            'resolved' => ProjectRisk::where('project_id', $project->id)->where('action_status', 'Resolved')->count(),
+            'resolved' => ProjectRisk::where('project_id', $project->id)->where('action_status', 'Issue resolved')->count(),
             'extreme' => ProjectRisk::where('project_id', $project->id)->whereRaw('likelihood * severity >= 17')->count(),
             'high' => ProjectRisk::where('project_id', $project->id)->whereRaw('likelihood * severity >= 10 AND likelihood * severity < 17')->count(),
             'medium' => ProjectRisk::where('project_id', $project->id)->whereRaw('likelihood * severity >= 5 AND likelihood * severity < 10')->count(),

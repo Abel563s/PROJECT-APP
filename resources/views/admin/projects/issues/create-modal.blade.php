@@ -137,7 +137,32 @@
             </div>
             <div class="space-y-1">
                 <label class="text-[8px] font-black text-slate-400 uppercase tracking-widest">Action By</label>
-                <input type="text" name="action_by"
+                <select name="action_by" required
+                    class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-[10px] font-bold text-slate-700 focus:ring-2 focus:ring-amber-100/50 focus:bg-white focus:border-[#00ADC5]/20 transition-all cursor-pointer">
+                    <option value="">Select Action By</option>
+                    <option value="Commercial">Commercial</option>
+                    <option value="Design">Design</option>
+                    <option value="IT">IT</option>
+                    <option value="HR">HR</option>
+                    <option value="Finance">Finance</option>
+                    <option value="Tender & Estimation">Tender & Estimation</option>
+                    <option value="Building">Building</option>
+                    <option value="HSE">HSE</option>
+                    <option value="Legal">Legal</option>
+                    <option value="Logistics">Logistics</option>
+                    <option value="MEP">MEP</option>
+                    <option value="Operation">Operation</option>
+                    <option value="Partnering">Partnering</option>
+                    <option value="Plant & Equipment">Plant & Equipment</option>
+                    <option value="Procurement">Procurement</option>
+                    <option value="QAQC">QAQC</option>
+                    <option value="Office Management">Office Management</option>
+                    <option value="Store">Store</option>
+                </select>
+            </div>
+            <div id="responsible_person_wrapper" class="hidden space-y-1">
+                <label class="text-[8px] font-black text-slate-400 uppercase tracking-widest">Responsible Person</label>
+                <input type="text" name="responsible_person"
                     class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-[10px] font-bold text-slate-700 focus:ring-2 focus:ring-amber-100/50 focus:bg-white focus:border-[#00ADC5]/20 transition-all">
             </div>
             <div class="col-span-2 space-y-1">
@@ -153,5 +178,4 @@
             class="px-6 py-2 bg-[#00ADC5] text-white rounded-lg font-black text-[10px] uppercase tracking-widest hover:bg-[#00ADC5]/90 transition-all shadow-lg shadow-cyan-500/20">
             Create Issue
         </button>
-    </div>
-</form>
+    </form>

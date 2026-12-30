@@ -124,6 +124,10 @@
                 <p class="text-xs font-black text-slate-900">{{ $issue->action_by ?? '---' }}</p>
             </div>
             <div>
+                <p class="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1">Responsible Person</p>
+                <p class="text-xs font-black text-slate-900">{{ $issue->responsible_person ?? '---' }}</p>
+            </div>
+            <div>
                 <p class="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1">Last Updated</p>
                 <p class="text-xs font-black text-slate-900">{{ $issue->last_updated_date ? $issue->last_updated_date->format('M d, Y') : '---' }}</p>
             </div>
