@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\EotPoolController;
 use App\Http\Controllers\Admin\MaterialController;
 use App\Http\Controllers\Admin\MaterialProgressController;
 use App\Http\Controllers\Admin\ProjectSiteController;
+use App\Http\Controllers\Admin\ProjectLocationController;
 use App\Http\Controllers\Admin\RiskCategoryController;
 use App\Http\Controllers\Admin\RiskPoolController;
 use App\Http\Controllers\Admin\SystemSettingController;
@@ -44,7 +45,18 @@ Route::middleware(['auth', 'password.change.required'])->group(function () {
         Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
         Route::get('/dashboard/data', [AdminDashboardController::class, 'data'])->name('dashboard.data');
 
+        // Project Locations
+        Route::get('/locations', [ProjectLocationController::class, 'index'])->name('locations.index');
+        Route::get('/locations/data', [ProjectLocationController::class, 'data'])->name('locations.data');
+        Route::get('/locations/export', [ProjectLocationController::class, 'export'])->name('locations.export');
+        Route::middleware('role:admin')->group(function () {
+            Route::get('/locations/geocode', [ProjectLocationController::class, 'geocode'])->name('locations.geocode');
+            Route::put('/locations/{project}', [ProjectLocationController::class, 'save'])->name('locations.save');
+            Route::delete('/locations/{project}', [ProjectLocationController::class, 'remove'])->name('locations.remove');
+        });
+
         // Project Risk
+        Route::get('/projects/risk/export', [\App\Http\Controllers\ProjectController::class, 'exportRiskIndex'])->name('projects.risk.export');
         Route::get('/projects/risk', [\App\Http\Controllers\ProjectController::class, 'riskIndex'])->name('projects.risk.index');
         Route::get('/projects/risk/manage/{project}', [\App\Http\Controllers\ProjectController::class, 'riskManage'])->name('projects.risk.manage');
         Route::get('/projects/risk/manage/{project}/create-modal', [\App\Http\Controllers\ProjectController::class, 'riskCreateModal'])->name('projects.risk.create-modal');
@@ -57,7 +69,9 @@ Route::middleware(['auth', 'password.change.required'])->group(function () {
 
         // Risk Pool (centralized repository)
         Route::get('/projects/risk-pool', [RiskPoolController::class, 'index'])->name('projects.risk-pool.index');
+        Route::get('/projects/risk-pool/export', [RiskPoolController::class, 'export'])->name('projects.risk-pool.export');
         Route::get('/projects/risk-pool/eot', [EotPoolController::class, 'index'])->name('projects.risk-pool.eot');
+        Route::get('/projects/risk-pool/eot/export', [EotPoolController::class, 'export'])->name('projects.risk-pool.eot.export');
         Route::get('/projects/risk-pool/eot/create-modal', [EotPoolController::class, 'create'])->name('projects.risk-pool.eot.create-modal');
         Route::get('/projects/risk-pool/eot/suggest-id', [EotPoolController::class, 'suggestId'])->name('projects.risk-pool.eot.suggest-id');
         Route::post('/projects/risk-pool/eot', [EotPoolController::class, 'store'])->name('projects.risk-pool.eot.store');
@@ -70,6 +84,7 @@ Route::middleware(['auth', 'password.change.required'])->group(function () {
         Route::put('/projects/risk-pool/eot/{eot}', [EotPoolController::class, 'update'])->name('projects.risk-pool.eot.update');
         Route::delete('/projects/risk-pool/eot/{eot}', [EotPoolController::class, 'destroy'])->name('projects.risk-pool.eot.destroy');
         Route::get('/projects/risk-pool/contract-clauses', [ContractClauseController::class, 'index'])->name('projects.risk-pool.contract-clauses');
+        Route::get('/projects/risk-pool/contract-clauses/export', [ContractClauseController::class, 'export'])->name('projects.risk-pool.contract-clauses.export');
         Route::get('/projects/risk-pool/contract-clauses/create-modal', [ContractClauseController::class, 'create'])->name('projects.risk-pool.contract-clauses.create-modal');
         Route::post('/projects/risk-pool/contract-clauses', [ContractClauseController::class, 'store'])->name('projects.risk-pool.contract-clauses.store');
         Route::get('/projects/risk-pool/contract-clauses/{clause}/view-modal', [ContractClauseController::class, 'show'])->name('projects.risk-pool.contract-clauses.show');
@@ -100,10 +115,12 @@ Route::middleware(['auth', 'password.change.required'])->group(function () {
 
         Route::get('/projects/issues', [\App\Http\Controllers\Admin\IssueController::class, 'index'])->name('projects.issues.index');
         Route::get('/projects/issues/history', [\App\Http\Controllers\Admin\IssueController::class, 'history'])->name('projects.issues.history');
+        Route::get('/projects/issues/history/export', [\App\Http\Controllers\Admin\IssueController::class, 'exportHistory'])->name('projects.issues.history.export');
 
         // Project Payments
         Route::get('/projects/payments', [\App\Http\Controllers\Admin\ProjectPaymentController::class, 'index'])->name('projects.payments.index');
         Route::get('/projects/{project}/payments', [\App\Http\Controllers\Admin\ProjectPaymentController::class, 'manage'])->name('projects.payments.manage');
+        Route::get('/projects/{project}/payments/export', [\App\Http\Controllers\Admin\ProjectPaymentController::class, 'export'])->name('projects.payments.export');
         Route::get('/projects/{project}/payments/create-modal', [\App\Http\Controllers\Admin\ProjectPaymentController::class, 'create'])->name('projects.payments.create-modal');
         Route::post('/projects/{project}/payments', [\App\Http\Controllers\Admin\ProjectPaymentController::class, 'store'])->name('projects.payments.store');
         Route::get('/payments/{payment}', [\App\Http\Controllers\Admin\ProjectPaymentController::class, 'show'])->name('projects.payments.show');
@@ -111,6 +128,7 @@ Route::middleware(['auth', 'password.change.required'])->group(function () {
         Route::put('/payments/{payment}', [\App\Http\Controllers\Admin\ProjectPaymentController::class, 'update'])->name('projects.payments.update');
         Route::delete('/payments/{payment}', [\App\Http\Controllers\Admin\ProjectPaymentController::class, 'destroy'])->name('projects.payments.destroy');
 
+        Route::get('/projects/export', [\App\Http\Controllers\ProjectController::class, 'export'])->name('projects.export');
         Route::resource('projects', \App\Http\Controllers\ProjectController::class);
         Route::get('/projects/import/template', [\App\Http\Controllers\ProjectController::class, 'importTemplate'])->name('projects.import.template');
         Route::post('/projects/import/preview', [\App\Http\Controllers\ProjectController::class, 'importPreview'])->name('projects.import.preview');
@@ -119,6 +137,7 @@ Route::middleware(['auth', 'password.change.required'])->group(function () {
         Route::patch('/projects/{project}/toggle-status', [\App\Http\Controllers\ProjectController::class, 'toggleStatus'])->name('projects.toggle-status');
         Route::get('/projects/next-code', [\App\Http\Controllers\ProjectController::class, 'nextCode'])->name('projects.next-code');
         Route::get('/projects/{project}/issues', [\App\Http\Controllers\Admin\IssueController::class, 'manage'])->name('projects.issues.manage');
+        Route::get('/projects/{project}/issues/export', [\App\Http\Controllers\Admin\IssueController::class, 'exportProjectIssues'])->name('projects.issues.export');
         Route::get('/projects/{project}/issues/create-modal', [\App\Http\Controllers\Admin\IssueController::class, 'create'])->name('projects.issues.create-modal');
         Route::post('/projects/{project}/issues', [\App\Http\Controllers\Admin\IssueController::class, 'store'])->name('projects.issues.store');
         Route::get('/projects/issues/report', [\App\Http\Controllers\ProjectController::class, 'issuesReport'])->name('projects.issues.report');
@@ -127,12 +146,15 @@ Route::middleware(['auth', 'password.change.required'])->group(function () {
         Route::put('/projects/issues/{issue}', [\App\Http\Controllers\Admin\IssueController::class, 'update'])->name('projects.issues.update');
         Route::delete('/projects/issues/{issue}', [\App\Http\Controllers\Admin\IssueController::class, 'destroy'])->name('projects.issues.destroy');
         Route::get('/projects/search', [\App\Http\Controllers\ProjectController::class, 'search'])->name('projects.search');
+        Route::get('/progress-updates/export', [\App\Http\Controllers\Admin\ProjectProgressUpdateController::class, 'export'])->name('progress-updates.export');
         Route::resource('progress-updates', \App\Http\Controllers\Admin\ProjectProgressUpdateController::class);
         Route::resource('weekly-updates', \App\Http\Controllers\Admin\ProjectWeeklyUpdateController::class);
 
         // Material Tracker
+        Route::get('material/export', [MaterialController::class, 'export'])->name('material.export');
         Route::resource('material', MaterialController::class);
         Route::get('material-progress', [MaterialProgressController::class, 'index'])->name('material-progress.index');
+        Route::get('material-progress/export', [MaterialProgressController::class, 'export'])->name('material-progress.export');
         Route::get('material-progress/{material}', [MaterialProgressController::class, 'show'])->name('material-progress.show');
         Route::get('material-report', [MaterialProgressController::class, 'report'])->name('material.report');
         Route::get('projects/search', [\App\Http\Controllers\ProjectController::class, 'search'])->name('projects.search');

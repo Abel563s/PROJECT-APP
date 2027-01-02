@@ -5,20 +5,54 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ManageMaterial;
 use App\Models\ProjectSite;
+use App\Support\ExcelExport;
 use App\Support\ProjectOrganizationFilters;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class MaterialController extends Controller
 {
     public function index(Request $request): View
     {
-        $query = $this->scopeProjectManagementForUser(ManageMaterial::query());
+        $records = $this->filteredMaterialQuery($request)->latest()->paginate(15);
+        $departments = $this->departmentsForUser();
+        $projects = $this->availableProjects();
+
+        return view('admin.materials.index', array_merge(
+            compact('records', 'departments', 'projects'),
+            ProjectOrganizationFilters::options($request)
+        ));
+    }
+
+    public function export(Request $request)
+    {
+        $materials = $this->filteredMaterialQuery($request)->with('project')->latest()->get();
+        $columns = [
+            'project_code' => ['label' => 'Project Code'],
+            'project_custom_id' => ['label' => 'Project ID'],
+            'project_name' => ['label' => 'Project Name'],
+        ] + ExcelExport::tableColumns('manage_materials', ['id', 'project_id', 'created_by', 'material_name']) + [
+            'material_name' => ['label' => 'Material Name'],
+        ];
+        $rows = $materials->map(function (ManageMaterial $material) {
+            return array_merge($material->getAttributes(), [
+                'project_code' => $material->project?->project_code,
+                'project_custom_id' => $material->project?->custom_id,
+                'project_name' => $material->project?->project_name,
+            ]);
+        });
+
+        return ExcelExport::download('Materials.xlsx', 'Materials', $columns, $rows);
+    }
+
+    private function filteredMaterialQuery(Request $request)
+    {
+        $query = $this->scopeProjectManagementForUser(ManageMaterial::query())->with('project');
         ProjectOrganizationFilters::apply($query, $request);
 
         if ($request->filled('search')) {
@@ -30,35 +64,23 @@ class MaterialController extends Controller
                     ->orWhere('procurement_type', 'like', "%{$search}%");
             });
         }
-
         if ($request->filled('project_id')) {
             $query->where('project_id', $request->project_id);
         }
-
         if ($request->filled('project_client')) {
             $query->where('supplier_name', $request->project_client);
         }
-
         if ($request->filled('project_type')) {
             $query->where('discipline', $request->project_type);
         }
-
         if ($request->filled('consultancy_sector')) {
             $query->where('procurement_type', $request->consultancy_sector);
         }
-
         if ($request->filled('closing_status')) {
             $query->where('approval', $request->closing_status);
         }
 
-        $records = $query->latest()->paginate(15);
-        $departments = $this->departmentsForUser();
-        $projects = $this->availableProjects();
-
-        return view('admin.materials.index', array_merge(
-            compact('records', 'departments', 'projects'),
-            ProjectOrganizationFilters::options($request)
-        ));
+        return $query;
     }
 
     public function create(): View

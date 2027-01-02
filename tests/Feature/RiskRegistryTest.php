@@ -156,6 +156,38 @@ it('creates a project risk with a calculated rating', function () {
         ->assertDontSee('Date Last Updated');
 });
 
+it('shows the project issues link only for materialized risks', function () {
+    $superadmin = User::factory()->create(['role' => 'superadmin']);
+    $project = Project::create([
+        'project_code' => 'RISK-MATERIALIZED',
+        'project_name' => 'Materialized Risk Project',
+        'status' => 'in progress',
+    ]);
+    $risk = ProjectRisk::create([
+        'project_id' => $project->id,
+        'risk_category' => 'Operational',
+        'risk_type' => 'Threat',
+        'activity' => 'Resolve the resulting issue',
+        'risk_name' => 'Materialized test risk',
+        'risk_description' => 'A risk that has materialized.',
+        'likelihood' => 3,
+        'severity' => 3,
+        'action_status' => 'Risk',
+    ]);
+
+    $this->actingAs($superadmin)
+        ->get(route('admin.projects.risk.view-modal', $risk))
+        ->assertOk()
+        ->assertDontSee('View Project Issues');
+
+    $risk->update(['action_status' => 'Risk has Materialized (Materialized Issue)']);
+
+    $this->get(route('admin.projects.risk.view-modal', $risk))
+        ->assertOk()
+        ->assertSee('View Project Issues')
+        ->assertSee(route('admin.projects.issues.manage', $project), false);
+});
+
 it('requires ITC and EOT submission dates only when their statuses are submitted', function () {
     $admin = User::factory()->create(['role' => 'admin']);
     $project = Project::create([

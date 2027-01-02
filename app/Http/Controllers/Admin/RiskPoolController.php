@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ProjectRiskPool;
 use App\Models\RiskCategory;
+use App\Support\ExcelExport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -19,39 +20,10 @@ class RiskPoolController extends Controller
 
     public function index(Request $request)
     {
-        $validated = $request->validate([
-            'search' => 'nullable|string|max:255',
-            'risk_type' => ['nullable', Rule::in(ProjectRiskPool::RISK_TYPES)],
-            'risk_category' => 'nullable|string',
-            'overall_impact_level' => ['nullable', Rule::in(ProjectRiskPool::IMPACT_LEVELS)],
-            'impact_on_timeline' => ['nullable', Rule::in(ProjectRiskPool::IMPACT_LEVELS)],
-            'impact_on_cost' => ['nullable', Rule::in(ProjectRiskPool::IMPACT_LEVELS)],
-            'sort' => ['nullable', Rule::in(['risk_id', 'risk_category', 'specific_risk', 'overall_impact_level', 'impact_on_timeline', 'impact_on_cost', 'updated_at', 'created_at'])],
-            'direction' => ['nullable', Rule::in(['asc', 'desc'])],
-            'view' => ['nullable', Rule::in(['cards', 'table'])],
-            'partial' => 'nullable|string',
-        ]);
-
-        $filters = [
-            'search' => $request->input('search'),
-            'risk_type' => $request->input('risk_type'),
-            'risk_category' => $request->input('risk_category'),
-            'overall_impact_level' => $request->input('overall_impact_level'),
-            'impact_on_timeline' => $request->input('impact_on_timeline'),
-            'impact_on_cost' => $request->input('impact_on_cost'),
-        ];
-
-        $query = ProjectRiskPool::query();
-
-        if ($request->filled('search')) {
-            $query->search($request->input('search'));
-        }
-
-        $query->applyFilters($filters);
-
+        $filters = $this->riskPoolFilters($request);
+        $query = $this->filteredRiskPoolQuery($request, $filters);
         $sort = $request->input('sort', 'risk_id');
         $direction = $request->input('direction', 'asc');
-        $query->applySort($sort, $direction);
 
         $perPage = $request->filled('per_page') ? max(5, min(100, (int) $request->per_page)) : 15;
         $risks = $query->paginate($perPage)->withQueryString();
@@ -76,6 +48,58 @@ class RiskPoolController extends Controller
         }
 
         return view('admin.projects.risk-pool.index', compact('risks', 'stats', 'isAdmin', 'canCreateRiskPool', 'canEditRiskPool', 'canDeleteRiskPool', 'categories', 'viewMode', 'sort', 'direction', 'filters'));
+    }
+
+    public function export(Request $request)
+    {
+        $filters = $this->riskPoolFilters($request);
+        $risks = $this->filteredRiskPoolQuery($request, $filters)->with('creator')->get();
+        $columns = ExcelExport::tableColumns('project_risk_pools', ['id', 'created_by']) + [
+            'creator_name' => ['label' => 'Created By'],
+        ];
+        $rows = $risks->map(function (ProjectRiskPool $risk) {
+            return array_merge($risk->getAttributes(), [
+                'creator_name' => $risk->creator?->name,
+            ]);
+        });
+
+        return ExcelExport::download('Risk_Pool.xlsx', 'Risk Pool', $columns, $rows);
+    }
+
+    private function riskPoolFilters(Request $request): array
+    {
+        $request->validate([
+            'search' => 'nullable|string|max:255',
+            'risk_type' => ['nullable', Rule::in(ProjectRiskPool::RISK_TYPES)],
+            'risk_category' => 'nullable|string',
+            'overall_impact_level' => ['nullable', Rule::in(ProjectRiskPool::IMPACT_LEVELS)],
+            'impact_on_timeline' => ['nullable', Rule::in(ProjectRiskPool::IMPACT_LEVELS)],
+            'impact_on_cost' => ['nullable', Rule::in(ProjectRiskPool::IMPACT_LEVELS)],
+            'sort' => ['nullable', Rule::in(['risk_id', 'risk_category', 'specific_risk', 'overall_impact_level', 'impact_on_timeline', 'impact_on_cost', 'updated_at', 'created_at'])],
+            'direction' => ['nullable', Rule::in(['asc', 'desc'])],
+            'view' => ['nullable', Rule::in(['cards', 'table'])],
+            'partial' => 'nullable|string',
+        ]);
+
+        return [
+            'search' => $request->input('search'),
+            'risk_type' => $request->input('risk_type'),
+            'risk_category' => $request->input('risk_category'),
+            'overall_impact_level' => $request->input('overall_impact_level'),
+            'impact_on_timeline' => $request->input('impact_on_timeline'),
+            'impact_on_cost' => $request->input('impact_on_cost'),
+        ];
+    }
+
+    private function filteredRiskPoolQuery(Request $request, array $filters)
+    {
+        $query = ProjectRiskPool::query();
+        if ($request->filled('search')) {
+            $query->search($request->input('search'));
+        }
+
+        return $query->applyFilters($filters)
+            ->applySort($request->input('sort', 'risk_id'), $request->input('direction', 'asc'));
     }
 
     public function eot(Request $request)

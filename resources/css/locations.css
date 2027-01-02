@@ -1,0 +1,316 @@
+.location-kpi {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.75rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 1rem;
+    background: #fff;
+    padding: 1rem;
+    box-shadow: 0 1px 3px rgb(15 23 42 / 0.04);
+}
+
+.dark .location-kpi {
+    border-color: #334155;
+    background: #111827;
+}
+
+.location-kpi-icon {
+    display: flex;
+    width: 2.5rem;
+    height: 2.5rem;
+    flex: 0 0 2.5rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.9rem;
+}
+
+.location-kpi-label,
+.location-form-label {
+    display: block;
+    color: #64748b;
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 0.12em;
+    line-height: 1.4;
+    text-transform: uppercase;
+}
+
+.dark .location-kpi-label,
+.dark .location-form-label {
+    color: #94a3b8;
+}
+
+.location-kpi-value {
+    margin-top: 0.15rem;
+    color: #0f172a;
+    font-family: Outfit, sans-serif;
+    font-size: 1.45rem;
+    font-weight: 900;
+    line-height: 1.1;
+}
+
+.dark .location-kpi-value {
+    color: #f1f5f9;
+}
+
+.location-modal-input {
+    display: block;
+    width: 100%;
+    min-height: 2.45rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.65rem;
+    background: #f8fafc;
+    padding: 0.55rem 0.7rem;
+    color: #334155;
+    font-size: 11px;
+    font-weight: 700;
+    outline: none;
+    transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
+}
+
+.location-modal-input:focus {
+    border-color: #00adc5;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgb(0 173 197 / 0.13);
+}
+
+.location-modal-input {
+    margin-top: 0.35rem;
+    background: #fff;
+    font-size: 11px;
+}
+
+.dark .location-modal-input {
+    border-color: #475569;
+    background: #1e293b;
+    color: #e2e8f0;
+}
+
+.dark .location-modal-input:focus {
+    border-color: #00adc5;
+    background: #0f172a;
+}
+
+.location-action-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.6rem;
+    background: #fff;
+    padding: 0.55rem 0.65rem;
+    color: #475569;
+    font-size: 9px;
+    font-weight: 900;
+    transition: all 150ms ease;
+}
+
+.location-action-button:hover {
+    border-color: #a5f3fc;
+    color: #00515f;
+    background: #ecfeff;
+}
+
+.dark .location-action-button {
+    border-color: #475569;
+    background: #1e293b;
+    color: #cbd5e1;
+}
+
+.dark .location-action-button:hover {
+    border-color: #0e7490;
+    background: #164e63;
+    color: #cffafe;
+}
+
+.location-view-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    border-radius: 0.55rem;
+    padding: 0.45rem 0.65rem;
+    color: #64748b;
+    font-size: 9px;
+    font-weight: 900;
+    transition: all 150ms ease;
+}
+
+.location-view-toggle.is-active {
+    background: #00515f;
+    color: #fff;
+    box-shadow: 0 2px 6px rgb(0 81 95 / 0.2);
+}
+
+.dark .location-view-toggle:not(.is-active) {
+    color: #cbd5e1;
+}
+
+.location-legend-dot {
+    display: inline-block;
+    width: 0.55rem;
+    height: 0.55rem;
+    flex: 0 0 0.55rem;
+    border-radius: 9999px;
+    box-shadow: 0 0 0 2px rgb(148 163 184 / 0.12);
+}
+
+.location-map {
+    z-index: 0;
+    background: #e2e8f0;
+}
+
+.project-marker-icon {
+    border: 0;
+    background: transparent;
+}
+
+.project-marker-pin {
+    position: relative;
+    display: block;
+    width: 1.05rem;
+    height: 1.05rem;
+    border: 2px solid #fff;
+    border-radius: 50% 50% 50% 0;
+    box-shadow: 0 2px 7px rgb(15 23 42 / 0.4);
+    transform: rotate(-45deg);
+}
+
+.project-marker-pin::after {
+    position: absolute;
+    top: 0.22rem;
+    left: 0.22rem;
+    width: 0.28rem;
+    height: 0.28rem;
+    border-radius: 9999px;
+    background: #fff;
+    content: "";
+}
+
+.location-cluster {
+    width: 36px;
+    height: 36px;
+    border: 3px solid rgb(255 255 255 / 0.9);
+    border-radius: 9999px;
+    background: #00515f;
+    box-shadow: 0 3px 10px rgb(15 23 42 / 0.3);
+    color: #fff;
+    font-family: Inter, sans-serif;
+    font-size: 11px;
+    font-weight: 900;
+    line-height: 36px;
+    text-align: center;
+}
+
+.location-row-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #bae6fd;
+    border-radius: 0.55rem;
+    background: #ecfeff;
+    padding: 0.45rem 0.6rem;
+    color: #00515f;
+    font-size: 9px;
+    font-weight: 900;
+    transition: all 150ms ease;
+}
+
+.location-row-action:hover {
+    border-color: #00adc5;
+    background: #00515f;
+    color: #fff;
+}
+
+.dark .location-row-action {
+    border-color: #155e75;
+    background: #164e63;
+    color: #cffafe;
+}
+
+.geocode-result-item {
+    display: block;
+    width: 100%;
+    border-bottom: 1px solid #f1f5f9;
+    padding: 0.55rem 0.7rem;
+    text-align: left;
+}
+
+.geocode-result-item:last-child {
+    border-bottom: 0;
+}
+
+.geocode-result-item:hover {
+    background: #ecfeff;
+}
+
+.dark .geocode-result-item {
+    border-color: #334155;
+}
+
+.dark .geocode-result-item:hover {
+    background: #164e63;
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+    background: #fff;
+}
+
+.leaflet-popup-content-wrapper {
+    border: 1px solid #e2e8f0;
+    border-radius: 0.9rem;
+    box-shadow: 0 12px 30px rgb(15 23 42 / 0.15);
+}
+
+.leaflet-popup-content {
+    margin: 0.85rem;
+    font-family: Inter, sans-serif;
+}
+
+.leaflet-popup-content a.location-project-view-link,
+.leaflet-popup-content a.location-project-view-link:hover,
+.leaflet-popup-content a.location-project-view-link:focus {
+    color: #fff;
+}
+
+.dark .leaflet-popup-content-wrapper,
+.dark .leaflet-popup-tip {
+    border-color: #475569;
+    background: #111827;
+    color: #e2e8f0;
+}
+
+.dark .leaflet-control-zoom a,
+.dark .leaflet-control-layers,
+.dark .leaflet-bar a {
+    border-color: #475569 !important;
+    background: #1e293b !important;
+    color: #e2e8f0 !important;
+}
+
+.location-modal-panel {
+    animation: location-modal-in 170ms ease-out;
+}
+
+@keyframes location-modal-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.99); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 639px) {
+    .location-kpi {
+        gap: 0.55rem;
+        padding: 0.75rem;
+    }
+
+    .location-kpi-icon {
+        width: 2.1rem;
+        height: 2.1rem;
+        flex-basis: 2.1rem;
+    }
+
+    .location-kpi-value {
+        font-size: 1.2rem;
+    }
+}

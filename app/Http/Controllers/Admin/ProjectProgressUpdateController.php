@@ -3,41 +3,25 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Models\Project;
 use App\Models\ProjectProgressUpdate;
 use App\Support\ProjectOrganizationFilters;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
 
 class ProjectProgressUpdateController extends Controller
 {
     public function index(Request $request)
     {
-        $query = ProjectProgressUpdate::with('project.coordinators');
-        ProjectOrganizationFilters::apply($query, $request);
-
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->whereHas('project', function ($q) use ($search) {
-                $q->where('project_name', 'like', "%{$search}%")
-                    ->orWhere('project_code', 'like', "%{$search}%")
-                    ->orWhere('custom_id', 'like', "%{$search}%");
-            });
-        }
-
-        if ($request->filled('project_id')) {
-            $query->where('project_id', $request->project_id);
-        }
-
-        if ($request->filled('project_sector') && $request->project_sector !== 'All Sectors') {
-            $query->whereHas('project', function ($q) use ($request) {
-                $q->where('project_type', $request->project_sector);
-            });
-        }
-
-        if ($request->filled('data_date')) {
-            $query->whereDate('data_date', $request->data_date);
-        }
+        $query = $this->filteredUpdatesQuery($request);
 
         $latestDataDate = (clone $query)->latest('data_date')->value('data_date');
 
@@ -74,10 +58,114 @@ class ProjectProgressUpdateController extends Controller
         $avgSpiWeekly = $spiCount > 0 ? ($spiSum / $spiCount) * 100 : 0;
         $updates = $query->latest()->paginate(15)->withQueryString();
         $projects = Project::orderBy('project_name')->get(['id', 'project_code', 'project_name']);
+
         return view('admin.progress-updates.index', array_merge(
             compact('updates', 'projects', 'totalRevenuePlannedWeekly', 'totalRevenueActualWeekly', 'avgSpiWeekly', 'latestDataDate'),
             ProjectOrganizationFilters::options($request)
         ));
+    }
+
+    public function export(Request $request)
+    {
+        $updates = $this->filteredUpdatesQuery($request)
+            ->with('project')
+            ->latest()
+            ->get();
+
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Progress Updates');
+
+        $updateFields = array_values(array_diff(
+            Schema::getColumnListing((new ProjectProgressUpdate)->getTable()),
+            ['id', 'project_id']
+        ));
+        $fields = array_merge(['project_code', 'project_custom_id', 'project_name'], $updateFields);
+
+        foreach ($fields as $index => $field) {
+            $column = Coordinate::stringFromColumnIndex($index + 1);
+            $header = $field === 'project_custom_id' ? 'Project ID' : Str::headline($field);
+            $sheet->setCellValue($column.'1', $header);
+            $sheet->getColumnDimension($column)->setWidth(24);
+        }
+
+        $table = (new ProjectProgressUpdate)->getTable();
+        $numericTypes = ['integer', 'bigint', 'float', 'double', 'decimal', 'numeric'];
+        $numericFields = array_values(array_filter(
+            $updateFields,
+            fn ($field) => in_array(Schema::getColumnType($table, $field), $numericTypes, true)
+        ));
+
+        foreach ($updates as $rowIndex => $update) {
+            $row = $rowIndex + 2;
+            $values = $update->getAttributes();
+            $values['project_code'] = $update->project?->project_code;
+            $values['project_custom_id'] = $update->project?->custom_id;
+            $values['project_name'] = $update->project?->project_name;
+
+            foreach ($fields as $index => $field) {
+                $column = Coordinate::stringFromColumnIndex($index + 1);
+                $coordinate = $column.$row;
+                $value = $values[$field] ?? null;
+
+                if ($value === null) {
+                    $sheet->setCellValue($coordinate, null);
+                } elseif (in_array($field, $numericFields, true) && is_numeric($value)) {
+                    $sheet->setCellValue($coordinate, (float) $value);
+                    $sheet->getStyle($coordinate)->getNumberFormat()->setFormatCode('#,##0.##');
+                } else {
+                    $sheet->setCellValueExplicit($coordinate, (string) $value, DataType::TYPE_STRING);
+                }
+            }
+        }
+
+        $lastColumn = Coordinate::stringFromColumnIndex(count($fields));
+        $sheet->getStyle("A1:{$lastColumn}1")->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '00515F']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
+        ]);
+        $sheet->freezePane('A2');
+        $sheet->setAutoFilter("A1:{$lastColumn}".max(1, $updates->count() + 1));
+
+        $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
+
+        return response()->streamDownload(
+            fn () => $writer->save('php://output'),
+            'Progress_Updates.xlsx',
+            ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
+        );
+    }
+
+    private function filteredUpdatesQuery(Request $request): \Illuminate\Database\Eloquent\Builder
+    {
+        $query = ProjectProgressUpdate::with('project.coordinators');
+        ProjectOrganizationFilters::apply($query, $request);
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->whereHas('project', function ($q) use ($search) {
+                $q->where('project_name', 'like', "%{$search}%")
+                    ->orWhere('project_code', 'like', "%{$search}%")
+                    ->orWhere('custom_id', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('project_id')) {
+            $query->where('project_id', $request->project_id);
+        }
+
+        if ($request->filled('project_sector') && $request->project_sector !== 'All Sectors') {
+            $query->whereHas('project', function ($q) use ($request) {
+                $q->where('project_type', $request->project_sector);
+            });
+        }
+
+        if ($request->filled('data_date')) {
+            $query->whereDate('data_date', $request->data_date);
+        }
+
+        return $query;
     }
 
     public function create()
@@ -89,6 +177,7 @@ class ProjectProgressUpdateController extends Controller
         if (request()->has('partial')) {
             return view('admin.progress-updates.create-modal', compact('projects'));
         }
+
         return view('admin.progress-updates.create', compact('projects'));
     }
 
@@ -133,6 +222,7 @@ class ProjectProgressUpdateController extends Controller
         if (request()->has('partial')) {
             return view('admin.progress-updates.show-modal', ['update' => $progress_update]);
         }
+
         return view('admin.progress-updates.show', ['update' => $progress_update]);
     }
 
@@ -144,12 +234,13 @@ class ProjectProgressUpdateController extends Controller
         if (request()->has('partial')) {
             return view('admin.progress-updates.edit-modal', [
                 'update' => $progress_update,
-                'projects' => $projects
+                'projects' => $projects,
             ]);
         }
+
         return view('admin.progress-updates.edit', [
             'update' => $progress_update,
-            'projects' => $projects
+            'projects' => $projects,
         ]);
     }
 
@@ -186,7 +277,7 @@ class ProjectProgressUpdateController extends Controller
         $project = Project::findOrFail($validated['project_id']);
         $this->authorize('update', $project);
 
-        if (!$request->user()->isAdmin() && !$request->user()->isSuperadmin()) {
+        if (! $request->user()->isAdmin() && ! $request->user()->isSuperadmin()) {
             unset($validated['data_date']);
         }
 
@@ -200,6 +291,7 @@ class ProjectProgressUpdateController extends Controller
         $this->authorize('delete', $progress_update);
 
         $progress_update->delete();
+
         return redirect()->route('admin.progress-updates.index')->with('success', 'Progress update deleted successfully.');
     }
 

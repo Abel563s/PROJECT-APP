@@ -16,6 +16,10 @@
                 </div>
             </div>
             <div class="flex items-center gap-2">
+                <a href="{{ route('admin.projects.payments.export', $project) }}"
+                    class="relative px-4 py-2.5 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl font-black text-[9px] uppercase tracking-widest transition-all hover:bg-emerald-100 hover:border-emerald-300 active:scale-95 shadow-sm">
+                    <span class="flex items-center gap-1.5"><i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>Export Excel</span>
+                </a>
                 @if(auth()->user()->canManageProject($project))
                     <button onclick="openPaymentModal()"
                        class="group/btn relative px-5 py-2.5 bg-slate-900 text-white rounded-xl font-black text-[9px] uppercase tracking-widest overflow-hidden transition-all hover:scale-105 active:scale-95 shadow-lg shadow-slate-900/20">

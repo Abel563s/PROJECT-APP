@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Models\ProjectPayment;
+use App\Support\ExcelExport;
 use App\Support\ProjectOrganizationFilters;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -36,6 +37,7 @@ class ProjectPaymentController extends Controller
         }
 
         $projects = $query->latest()->paginate(15)->withQueryString();
+
         return view('admin.projects.payments.index', array_merge(
             compact('projects'),
             ProjectOrganizationFilters::options($request)
@@ -62,6 +64,30 @@ class ProjectPaymentController extends Controller
             'totalPaid',
             'contractValue'
         ));
+    }
+
+    public function export(Project $project)
+    {
+        $payments = $project->payments()->with('creator')->orderByDesc('certificate_date')->get();
+        $columns = [
+            'project_code' => ['label' => 'Project Code'],
+            'project_custom_id' => ['label' => 'Project ID'],
+            'project_name' => ['label' => 'Project Name'],
+        ] + ExcelExport::tableColumns('project_payments', ['id', 'project_id', 'created_by']) + [
+            'status' => ['label' => 'Status'],
+            'creator_name' => ['label' => 'Created By'],
+        ];
+        $rows = $payments->map(function (ProjectPayment $payment) use ($project) {
+            return array_merge($payment->getAttributes(), [
+                'project_code' => $project->project_code,
+                'project_custom_id' => $project->custom_id,
+                'project_name' => $project->project_name,
+                'status' => $payment->status,
+                'creator_name' => $payment->creator?->name,
+            ]);
+        });
+
+        return ExcelExport::download('Project_Payments.xlsx', 'Payments', $columns, $rows);
     }
 
     /**
@@ -117,6 +143,7 @@ class ProjectPaymentController extends Controller
             $project->save();
 
             DB::commit();
+
             return back()->with('success', 'Payment certificate added successfully.');
         } catch (\Exception $e) {
             DB::rollBack();
@@ -174,6 +201,7 @@ class ProjectPaymentController extends Controller
             $project->save();
 
             DB::commit();
+
             return back()->with('success', 'Payment certificate updated successfully.');
         } catch (\Exception $e) {
             DB::rollBack();
@@ -198,6 +226,7 @@ class ProjectPaymentController extends Controller
             $project->save();
 
             DB::commit();
+
             return back()->with('success', 'Payment certificate deleted successfully.');
         } catch (\Exception $e) {
             DB::rollBack();

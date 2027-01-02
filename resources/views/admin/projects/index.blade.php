@@ -24,6 +24,13 @@
             </div>
 
             <div class="flex justify-end">
+                <a href="{{ route('admin.projects.export', request()->query()) }}"
+                    class="mr-2 relative px-4 py-2.5 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl font-black text-[9px] uppercase tracking-widest transition-all hover:bg-emerald-100 hover:border-emerald-300 active:scale-95 shadow-sm">
+                    <span class="relative flex items-center gap-1.5">
+                        <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+                        Export Excel
+                    </span>
+                </a>
                 @if(auth()->user()->isAdmin() || auth()->user()->isSuperadmin())
                 <button onclick="openProjectImportModal()"
                     class="group/btn relative px-4 py-2.5 bg-white border border-[#00515f]/20 text-[#00515f] rounded-xl font-black text-[9px] uppercase tracking-widest overflow-hidden transition-all hover:bg-cyan-50 hover:border-[#00ADC5]/40 active:scale-95 shadow-sm">
@@ -1073,6 +1080,12 @@
 
     function closeCreateModal() {
         document.getElementById('createModal').classList.add('hidden');
+    }
+
+    const requestedProjectId = new URLSearchParams(window.location.search).get('view_project');
+    if (/^\d+$/.test(requestedProjectId || '')) {
+        const requestedProjectStatus = new URLSearchParams(window.location.search).get('view_project_status') || '';
+        openViewModal(Number(requestedProjectId), requestedProjectStatus);
     }
 
     document.addEventListener('keydown', function(e) {

@@ -23,6 +23,8 @@
     "dependencies": {
         "apexcharts": "^6.7.0",
         "chart.js": "^4.5.1",
+        "leaflet": "^1.9.4",
+        "leaflet.markercluster": "^1.5.3",
         "lucide": "^1.27.0"
     }
 }

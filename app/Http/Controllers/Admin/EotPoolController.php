@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\EotCategory;
 use App\Models\EotEntry;
+use App\Support\ExcelExport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -30,6 +31,41 @@ class EotPoolController extends Controller
 
     public function index(Request $request)
     {
+        $entries = $this->filteredEotQuery($request)->paginate(15)->withQueryString();
+        $categories = EotCategory::active()->ordered()->get();
+        $total = EotEntry::count();
+
+        return view('admin.projects.risk-pool.eot', [
+            'entries' => $entries,
+            'categories' => $categories,
+            'total' => $total,
+            'canCreateEot' => auth()->user()->canManageRiskPool('create'),
+            'canEditEot' => auth()->user()->canManageRiskPool('edit'),
+            'canDeleteEot' => auth()->user()->canManageRiskPool('delete'),
+            'canManageEotCategories' => collect(['create', 'edit', 'delete'])->contains(fn ($action) => auth()->user()->canManageRiskPool($action)),
+        ]);
+    }
+
+    public function export(Request $request)
+    {
+        $entries = $this->filteredEotQuery($request)->get();
+        $columns = [
+            'base_of_eot' => ['label' => 'Base of EOT'],
+        ] + ExcelExport::tableColumns('eot_entries', ['id', 'eot_category_id', 'created_by']) + [
+            'creator_name' => ['label' => 'Created By'],
+        ];
+        $rows = $entries->map(function (EotEntry $entry) {
+            return array_merge($entry->getAttributes(), [
+                'base_of_eot' => $entry->baseOfRisk?->name,
+                'creator_name' => $entry->creator?->name,
+            ]);
+        });
+
+        return ExcelExport::download('EOT_Pool.xlsx', 'EOT Pool', $columns, $rows);
+    }
+
+    private function filteredEotQuery(Request $request)
+    {
         $query = EotEntry::with(['baseOfRisk', 'creator'])->latest();
 
         if ($request->filled('search')) {
@@ -46,19 +82,7 @@ class EotPoolController extends Controller
             $query->where('eot_category_id', $request->integer('category_id'));
         }
 
-        $entries = $query->paginate(15)->withQueryString();
-        $categories = EotCategory::active()->ordered()->get();
-        $total = EotEntry::count();
-
-        return view('admin.projects.risk-pool.eot', [
-            'entries' => $entries,
-            'categories' => $categories,
-            'total' => $total,
-            'canCreateEot' => auth()->user()->canManageRiskPool('create'),
-            'canEditEot' => auth()->user()->canManageRiskPool('edit'),
-            'canDeleteEot' => auth()->user()->canManageRiskPool('delete'),
-            'canManageEotCategories' => collect(['create', 'edit', 'delete'])->contains(fn ($action) => auth()->user()->canManageRiskPool($action)),
-        ]);
+        return $query;
     }
 
     public function create()

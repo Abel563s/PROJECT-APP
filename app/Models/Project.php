@@ -157,6 +157,11 @@ class Project extends Model
         return $this->belongsToMany(User::class)->where('role', 'user');
     }
 
+    public function geographicLocation()
+    {
+        return $this->hasOne(ProjectLocation::class);
+    }
+
     public function businessUnit()
     {
         return $this->belongsTo(BusinessUnit::class);

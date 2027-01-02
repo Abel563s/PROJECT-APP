@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Issue;
 use App\Models\Project;
+use App\Support\ExcelExport;
 use App\Support\ProjectOrganizationFilters;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -117,64 +118,10 @@ class IssueController extends Controller
     {
         abort_unless($request->user()->isAdmin() || $request->user()->isSuperadmin() || $request->user()->isManager() || $request->user()->canManageProject($project), 403);
 
-        $request->validate([
-            'issue_owner' => 'nullable|string|max:255',
-            'issue_search' => 'nullable|string|max:255',
-            'impact' => 'nullable|in:Low,Medium,High',
-            'status' => 'nullable|in:Raised,Open,Closed',
-            'priority' => 'nullable|in:Done,Overdue,High,Medium,Low,Unscheduled',
-        ]);
-
         $canManageProject = auth()->user()->canManageProject($project);
         $project->load('coordinators');
-        $issueQuery = Issue::where('project_id', $project->id);
-
-        if ($request->filled('issue_owner')) {
-            $issueQuery->where('issue_type', $request->query('issue_owner'));
-        }
-
-        if ($request->filled('issue_search')) {
-            $issueQuery->where('issue', 'like', '%'.$request->query('issue_search').'%');
-        }
-
-        if ($request->filled('impact')) {
-            $issueQuery->where('impact', $request->query('impact'));
-        }
-
-        if ($request->filled('status')) {
-            $issueQuery->status($request->query('status'));
-        } else {
-            $issueQuery->where('status', '!=', 'Closed');
-        }
-
-        if ($request->filled('priority')) {
-            $priority = $request->query('priority');
-            $today = Carbon::today();
-            $notClosed = fn ($query) => $query->whereNull('issue_closed_date');
-
-            if ($priority === 'Done') {
-                $issueQuery->status('Closed');
-            } elseif ($priority === 'Unscheduled') {
-                $issueQuery->whereNull('planned_resolution_date')->where($notClosed);
-            } else {
-                $issueQuery->where($notClosed)->whereNotNull('planned_resolution_date');
-                match ($priority) {
-                    'Overdue' => $issueQuery->whereDate('planned_resolution_date', '<', $today),
-                    'High' => $issueQuery->whereDate('planned_resolution_date', '>=', $today)
-                        ->whereDate('planned_resolution_date', '<', $today->copy()->addDays(7)),
-                    'Medium' => $issueQuery->whereDate('planned_resolution_date', '>=', $today->copy()->addDays(7))
-                        ->whereDate('planned_resolution_date', '<', $today->copy()->addDays(14)),
-                    'Low' => $issueQuery->whereDate('planned_resolution_date', '>=', $today->copy()->addDays(14)),
-                    default => null,
-                };
-            }
-        }
-
-        $issues = $issueQuery
-            ->orderByRaw("CASE WHEN status = 'Closed' THEN 1 ELSE 0 END ASC")
-            ->orderByDesc('raised_date')
-            ->paginate(15)
-            ->withQueryString();
+        $issueQuery = $this->projectIssuesQuery($request, $project);
+        $issues = $issueQuery->paginate(15)->withQueryString();
         $issueOwners = Issue::where('project_id', $project->id)
             ->whereNotNull('issue_type')
             ->where('issue_type', '!=', '')
@@ -204,6 +151,86 @@ class IssueController extends Controller
         ];
 
         return view('admin.projects.issues.manage', compact('project', 'issues', 'stats', 'canManageProject', 'issueOwners'));
+    }
+
+    public function exportProjectIssues(Request $request, Project $project)
+    {
+        abort_unless($request->user()->isAdmin() || $request->user()->isSuperadmin() || $request->user()->isManager() || $request->user()->canManageProject($project), 403);
+
+        $issues = $this->projectIssuesQuery($request, $project)->get();
+        $columns = [
+            'project_code' => ['label' => 'Project Code'],
+            'project_custom_id' => ['label' => 'Project ID'],
+            'project_name' => ['label' => 'Project Name'],
+        ] + ExcelExport::tableColumns('issues', ['id', 'project_id', 'project_code', 'created_by']) + [
+            'status' => ['label' => 'Status'],
+            'priority' => ['label' => 'Priority'],
+            'creator_name' => ['label' => 'Created By'],
+        ];
+        $rows = $issues->map(function (Issue $issue) use ($project) {
+            return array_merge($issue->getAttributes(), [
+                'project_code' => $project->project_code,
+                'project_custom_id' => $project->custom_id,
+                'project_name' => $project->project_name,
+                'status' => $issue->status,
+                'priority' => $issue->priority,
+                'creator_name' => $issue->creator?->name,
+            ]);
+        });
+
+        return ExcelExport::download('Project_Issues.xlsx', 'Issues', $columns, $rows);
+    }
+
+    private function projectIssuesQuery(Request $request, Project $project)
+    {
+        $request->validate([
+            'issue_owner' => 'nullable|string|max:255',
+            'issue_search' => 'nullable|string|max:255',
+            'impact' => 'nullable|in:Low,Medium,High',
+            'status' => 'nullable|in:Raised,Open,Closed',
+            'priority' => 'nullable|in:Done,Overdue,High,Medium,Low,Unscheduled',
+        ]);
+
+        $issueQuery = Issue::with('creator')->where('project_id', $project->id);
+        if ($request->filled('issue_owner')) {
+            $issueQuery->where('issue_type', $request->query('issue_owner'));
+        }
+        if ($request->filled('issue_search')) {
+            $issueQuery->where('issue', 'like', '%'.$request->query('issue_search').'%');
+        }
+        if ($request->filled('impact')) {
+            $issueQuery->where('impact', $request->query('impact'));
+        }
+        if ($request->filled('status')) {
+            $issueQuery->status($request->query('status'));
+        } else {
+            $issueQuery->where('status', '!=', 'Closed');
+        }
+
+        if ($request->filled('priority')) {
+            $priority = $request->query('priority');
+            $today = Carbon::today();
+            $notClosed = fn ($query) => $query->whereNull('issue_closed_date');
+
+            if ($priority === 'Done') {
+                $issueQuery->status('Closed');
+            } elseif ($priority === 'Unscheduled') {
+                $issueQuery->whereNull('planned_resolution_date')->where($notClosed);
+            } else {
+                $issueQuery->where($notClosed)->whereNotNull('planned_resolution_date');
+                match ($priority) {
+                    'Overdue' => $issueQuery->whereDate('planned_resolution_date', '<', $today),
+                    'High' => $issueQuery->whereDate('planned_resolution_date', '>=', $today)
+                        ->whereDate('planned_resolution_date', '<', $today->copy()->addDays(7)),
+                    'Medium' => $issueQuery->whereDate('planned_resolution_date', '>=', $today->copy()->addDays(7))
+                        ->whereDate('planned_resolution_date', '<', $today->copy()->addDays(14)),
+                    'Low' => $issueQuery->whereDate('planned_resolution_date', '>=', $today->copy()->addDays(14)),
+                    default => null,
+                };
+            }
+        }
+
+        return $issueQuery->orderByRaw("CASE WHEN status = 'Closed' THEN 1 ELSE 0 END ASC")->orderByDesc('raised_date');
     }
 
     /**
@@ -325,76 +352,9 @@ class IssueController extends Controller
      */
     public function history(Request $request)
     {
-        $request->validate([
-            'issue_owner' => 'nullable|string|max:255',
-            'priority' => 'nullable|in:Done,Overdue,High,Medium,Low,Unscheduled',
-        ]);
-
-        $query = Issue::query()->with('project');
-        ProjectOrganizationFilters::apply($query, $request);
-
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('issue', 'like', "%{$search}%")
-                    ->orWhere('issue_type', 'like', "%{$search}%")
-                    ->orWhere('raised_by', 'like', "%{$search}%")
-                    ->orWhere('action_by', 'like', "%{$search}%")
-                    ->orWhereHas('project', function ($q2) use ($search) {
-                        $q2->where('project_name', 'like', "%{$search}%")
-                            ->orWhere('project_code', 'like', "%{$search}%")
-                            ->orWhere('custom_id', 'like', "%{$search}%");
-                    });
-            });
-        }
-
-        if ($request->filled('project_id')) {
-            $query->where('project_id', $request->project_id);
-        }
-
-        if ($request->filled('status')) {
-            $query->status($request->status);
-        }
-
-        if ($request->filled('impact')) {
-            $query->where('impact', $request->impact);
-        }
-
-        if ($request->filled('issue_owner')) {
-            $query->where('action_by', $request->issue_owner);
-        }
+        $query = $this->filteredHistoryIssues($request);
 
         $today = Carbon::today();
-        if ($request->filled('priority')) {
-            $priority = $request->string('priority')->toString();
-            $query->where(function ($issues) use ($priority, $today) {
-                if ($priority === 'Done') {
-                    $issues->status('Closed');
-                } elseif ($priority === 'Unscheduled') {
-                    $issues->whereNull('issue_closed_date')->whereNull('planned_resolution_date');
-                } else {
-                    $issues->whereNull('issue_closed_date')->whereNotNull('planned_resolution_date');
-
-                    match ($priority) {
-                        'Overdue' => $issues->whereDate('planned_resolution_date', '<', $today),
-                        'High' => $issues->whereDate('planned_resolution_date', '>=', $today)
-                            ->whereDate('planned_resolution_date', '<', $today->copy()->addDays(7)),
-                        'Medium' => $issues->whereDate('planned_resolution_date', '>=', $today->copy()->addDays(7))
-                            ->whereDate('planned_resolution_date', '<', $today->copy()->addDays(14)),
-                        'Low' => $issues->whereDate('planned_resolution_date', '>=', $today->copy()->addDays(14)),
-                    };
-                }
-            });
-        }
-
-        if ($request->filled('date_from')) {
-            $query->whereDate('date', '>=', $request->date_from);
-        }
-
-        if ($request->filled('date_to')) {
-            $query->whereDate('date', '<=', $request->date_to);
-        }
-
         $notClosed = fn ($q) => $q->whereNull('issue_closed_date');
 
         $stats = [
@@ -425,6 +385,104 @@ class IssueController extends Controller
             compact('issues', 'projects', 'stats', 'owners'),
             ProjectOrganizationFilters::options($request)
         ));
+    }
+
+    public function exportHistory(Request $request)
+    {
+        $issues = $this->filteredHistoryIssues($request)->orderByDesc('raised_date')->get();
+        $columns = [
+            'project_code' => ['label' => 'Project Code'],
+            'project_custom_id' => ['label' => 'Project ID'],
+            'project_name' => ['label' => 'Project Name'],
+            'issue_project_code' => ['label' => 'Recorded Project Code'],
+        ] + ExcelExport::tableColumns('issues', ['id', 'project_id', 'project_code', 'created_by']) + [
+            'status' => ['label' => 'Status'],
+            'priority' => ['label' => 'Priority'],
+            'creator_name' => ['label' => 'Created By'],
+        ];
+        $rows = $issues->map(function (Issue $issue) {
+            return array_merge($issue->getAttributes(), [
+                'project_code' => $issue->project?->project_code,
+                'project_custom_id' => $issue->project?->custom_id,
+                'project_name' => $issue->project?->project_name,
+                'issue_project_code' => $issue->getAttributes()['project_code'] ?? null,
+                'status' => $issue->status,
+                'priority' => $issue->priority,
+                'creator_name' => $issue->creator?->name,
+            ]);
+        });
+
+        return ExcelExport::download('Issue_History.xlsx', 'Issue History', $columns, $rows);
+    }
+
+    private function filteredHistoryIssues(Request $request)
+    {
+        $request->validate([
+            'issue_owner' => 'nullable|string|max:255',
+            'priority' => 'nullable|in:Done,Overdue,High,Medium,Low,Unscheduled',
+        ]);
+
+        $query = Issue::query()->with(['project', 'creator']);
+        ProjectOrganizationFilters::apply($query, $request);
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('issue', 'like', "%{$search}%")
+                    ->orWhere('issue_type', 'like', "%{$search}%")
+                    ->orWhere('raised_by', 'like', "%{$search}%")
+                    ->orWhere('action_by', 'like', "%{$search}%")
+                    ->orWhereHas('project', function ($q2) use ($search) {
+                        $q2->where('project_name', 'like', "%{$search}%")
+                            ->orWhere('project_code', 'like', "%{$search}%")
+                            ->orWhere('custom_id', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        if ($request->filled('project_id')) {
+            $query->where('project_id', $request->project_id);
+        }
+        if ($request->filled('status')) {
+            $query->status($request->status);
+        }
+        if ($request->filled('impact')) {
+            $query->where('impact', $request->impact);
+        }
+        if ($request->filled('issue_owner')) {
+            $query->where('action_by', $request->issue_owner);
+        }
+
+        $today = Carbon::today();
+        if ($request->filled('priority')) {
+            $priority = $request->string('priority')->toString();
+            $query->where(function ($issues) use ($priority, $today) {
+                if ($priority === 'Done') {
+                    $issues->status('Closed');
+                } elseif ($priority === 'Unscheduled') {
+                    $issues->whereNull('issue_closed_date')->whereNull('planned_resolution_date');
+                } else {
+                    $issues->whereNull('issue_closed_date')->whereNotNull('planned_resolution_date');
+                    match ($priority) {
+                        'Overdue' => $issues->whereDate('planned_resolution_date', '<', $today),
+                        'High' => $issues->whereDate('planned_resolution_date', '>=', $today)
+                            ->whereDate('planned_resolution_date', '<', $today->copy()->addDays(7)),
+                        'Medium' => $issues->whereDate('planned_resolution_date', '>=', $today->copy()->addDays(7))
+                            ->whereDate('planned_resolution_date', '<', $today->copy()->addDays(14)),
+                        'Low' => $issues->whereDate('planned_resolution_date', '>=', $today->copy()->addDays(14)),
+                    };
+                }
+            });
+        }
+
+        if ($request->filled('date_from')) {
+            $query->whereDate('date', '>=', $request->date_from);
+        }
+        if ($request->filled('date_to')) {
+            $query->whereDate('date', '<=', $request->date_to);
+        }
+
+        return $query;
     }
 
     /**

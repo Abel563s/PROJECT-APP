@@ -4,15 +4,17 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ManageMaterial;
-use App\Support\ProjectOrganizationFilters;
 use App\Services\MaterialProgressService;
 use App\Services\MaterialReportService;
+use App\Support\ExcelExport;
+use App\Support\ProjectOrganizationFilters;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class MaterialProgressController extends Controller
 {
     protected $svc;
+
     protected $reportSvc;
 
     public function __construct(MaterialProgressService $svc, MaterialReportService $reportSvc)
@@ -23,18 +25,11 @@ class MaterialProgressController extends Controller
 
     public function index(Request $request): View
     {
-        $query = ManageMaterial::query()->with('project');
-        ProjectOrganizationFilters::apply($query, $request);
-
-        if ($request->filled('discipline')) $query->where('discipline', $request->discipline);
-        if ($request->filled('procurement_type')) $query->where('procurement_type', $request->procurement_type);
-        if ($request->filled('supply_route')) $query->where('supply_route', $request->supply_route);
-        if ($request->filled('project_id')) $query->where('project_id', $request->project_id);
-
-        $materials = $query->latest()->paginate(15)->withQueryString();
+        $materials = $this->filteredMaterialsQuery($request)->latest()->paginate(15)->withQueryString();
 
         $rows = $materials->getCollection()->map(function ($m) {
             $c = $this->svc->computeForMaterial($m);
+
             return [
                 'id' => $m->id,
                 'material_name' => $m->material_name,
@@ -88,10 +83,74 @@ class MaterialProgressController extends Controller
         ], ProjectOrganizationFilters::options($request)));
     }
 
+    public function export(Request $request)
+    {
+        $materials = $this->filteredMaterialsQuery($request)->latest()->get();
+        $columns = [
+            'project_code' => ['label' => 'Project Code'],
+            'project_custom_id' => ['label' => 'Project ID'],
+            'project_name' => ['label' => 'Project Name'],
+        ] + ExcelExport::tableColumns('manage_materials', ['id', 'project_id', 'created_by']) + [
+            'planned_stage' => ['label' => 'Planned Status'],
+            'actual_stage' => ['label' => 'Actual Status'],
+            'balanced_delay' => ['label' => 'Balanced Days', 'numeric' => true],
+            'delivery_float' => ['label' => 'Delivery Float', 'numeric' => true],
+            'percent_complete' => ['label' => 'Percent Complete', 'numeric' => true],
+            'float_days' => ['label' => 'Float Days', 'numeric' => true],
+            'status' => ['label' => 'Status'],
+            'delivery_planned' => ['label' => 'Planned Delivery Date'],
+            'delivery_forecast' => ['label' => 'Forecast Delivery Date'],
+            'delivery_actual' => ['label' => 'Actual Delivery Date'],
+        ];
+        $rows = $materials->map(function (ManageMaterial $material) {
+            $computed = $this->svc->computeForMaterial($material);
+
+            return array_merge($material->getAttributes(), [
+                'project_code' => $material->project?->project_code,
+                'project_custom_id' => $material->project?->custom_id,
+                'project_name' => $material->project?->project_name,
+                'planned_stage' => $computed['current_planned_stage'] ?? 'No Planned Dates',
+                'actual_stage' => $computed['current_actual_stage'] ?? 'No Actual Progress',
+                'balanced_delay' => $computed['balanced_delay'] ?? null,
+                'delivery_float' => $computed['delivery_float'] ?? null,
+                'percent_complete' => $computed['percent_complete'] ?? 0,
+                'float_days' => $computed['float_days'] ?? null,
+                'status' => $computed['status'] ?? 'Not Started',
+                'delivery_planned' => $computed['delivery_planned']?->toDateString(),
+                'delivery_forecast' => $computed['delivery_forecast']?->toDateString(),
+                'delivery_actual' => $computed['delivery_actual']?->toDateString(),
+            ]);
+        });
+
+        return ExcelExport::download('Material_Progress.xlsx', 'Material Progress', $columns, $rows);
+    }
+
+    private function filteredMaterialsQuery(Request $request)
+    {
+        $query = ManageMaterial::query()->with('project');
+        ProjectOrganizationFilters::apply($query, $request);
+
+        if ($request->filled('discipline')) {
+            $query->where('discipline', $request->discipline);
+        }
+        if ($request->filled('procurement_type')) {
+            $query->where('procurement_type', $request->procurement_type);
+        }
+        if ($request->filled('supply_route')) {
+            $query->where('supply_route', $request->supply_route);
+        }
+        if ($request->filled('project_id')) {
+            $query->where('project_id', $request->project_id);
+        }
+
+        return $query;
+    }
+
     public function show(ManageMaterial $material)
     {
         $data = $this->svc->computeForMaterial($material);
         $material->load('project');
+
         return response()->json([
             'material' => $material,
             'computed' => $data,

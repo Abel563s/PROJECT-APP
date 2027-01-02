@@ -25,6 +25,13 @@
         </div>
     </div>
     <div class="flex items-center gap-3">
+        @if($activeTab === 'risk-pool')
+            <a href="{{ route('admin.projects.risk-pool.export', request()->query()) }}" class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-emerald-700 shadow-sm transition hover:bg-emerald-100"><i data-lucide="file-spreadsheet" class="h-3.5 w-3.5"></i>Export Excel</a>
+        @elseif($activeTab === 'eot')
+            <a href="{{ route('admin.projects.risk-pool.eot.export', request()->query()) }}" class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-emerald-700 shadow-sm transition hover:bg-emerald-100"><i data-lucide="file-spreadsheet" class="h-3.5 w-3.5"></i>Export Excel</a>
+        @elseif($activeTab === 'contract-clauses')
+            <a href="{{ route('admin.projects.risk-pool.contract-clauses.export', request()->query()) }}" class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-emerald-700 shadow-sm transition hover:bg-emerald-100"><i data-lucide="file-spreadsheet" class="h-3.5 w-3.5"></i>Export Excel</a>
+        @endif
         @if(($canCreateRiskPool ?? false) && $activeTab === 'risk-pool')
             <button onclick="openSpreadsheetEditor()" type="button"
                 class="group/btn relative overflow-hidden rounded-xl bg-slate-900 px-5 py-2.5 text-[9px] font-black uppercase tracking-widest text-white shadow-lg shadow-slate-900/20 transition-all hover:scale-105 active:scale-95">

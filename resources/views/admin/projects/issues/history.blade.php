@@ -14,12 +14,16 @@
                     <p class="text-[8px] font-black text-[#00ADC5] uppercase tracking-[0.3em] mt-1">All logged issues across projects</p>
                 </div>
             </div>
-            <div class="flex justify-center">
+            <div class="flex items-center justify-center gap-2">
                 <div class="inline-flex items-center gap-2 px-3 py-1.5 bg-gradient-to-b from-[#00515f] to-black rounded-lg shadow-sm border border-white/10">
                     <i data-lucide="alert-circle" class="w-3.5 h-3.5 text-white/90"></i>
                     <span class="text-base font-black text-white tracking-tight">{{ $stats['total'] }}</span>
                     <span class="text-[9px] font-black text-white/80 uppercase tracking-wider">Issues Logged</span>
                 </div>
+                <a href="{{ route('admin.projects.issues.history.export', request()->query()) }}"
+                    class="relative px-4 py-2.5 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl font-black text-[9px] uppercase tracking-widest transition-all hover:bg-emerald-100 hover:border-emerald-300 active:scale-95 shadow-sm">
+                    <span class="flex items-center gap-1.5"><i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>Export Excel</span>
+                </a>
             </div>
         </div>
 

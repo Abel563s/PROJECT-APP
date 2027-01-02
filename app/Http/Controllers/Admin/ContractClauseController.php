@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ContractClause;
+use App\Support\ExcelExport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -22,6 +23,28 @@ class ContractClauseController extends Controller
 
     public function index(Request $request)
     {
+        $clauses = $this->filteredClausesQuery($request)->paginate(15)->withQueryString();
+
+        return view('admin.projects.risk-pool.contract-clauses', [
+            'clauses' => $clauses,
+            'total' => ContractClause::count(),
+            'canCreateClauses' => auth()->user()->canManageRiskPool('create'),
+            'canEditClauses' => auth()->user()->canManageRiskPool('edit'),
+            'canDeleteClauses' => auth()->user()->canManageRiskPool('delete'),
+        ]);
+    }
+
+    public function export(Request $request)
+    {
+        $clauses = $this->filteredClausesQuery($request)->get();
+        $columns = ExcelExport::tableColumns('contract_clauses', ['id', 'created_by']);
+        $rows = $clauses->map(fn (ContractClause $clause) => $clause->getAttributes());
+
+        return ExcelExport::download('Contract_Clauses.xlsx', 'Contract Clauses', $columns, $rows);
+    }
+
+    private function filteredClausesQuery(Request $request)
+    {
         $query = ContractClause::query()->orderBy('row_number', 'asc');
         if ($request->filled('search')) {
             $term = trim($request->string('search')->toString());
@@ -35,15 +58,8 @@ class ContractClauseController extends Controller
                     ->orWhere('planner_explanation', 'like', '%'.$term.'%');
             });
         }
-        $clauses = $query->paginate(15)->withQueryString();
 
-        return view('admin.projects.risk-pool.contract-clauses', [
-            'clauses' => $clauses,
-            'total' => ContractClause::count(),
-            'canCreateClauses' => auth()->user()->canManageRiskPool('create'),
-            'canEditClauses' => auth()->user()->canManageRiskPool('edit'),
-            'canDeleteClauses' => auth()->user()->canManageRiskPool('delete'),
-        ]);
+        return $query;
     }
 
     public function create()
@@ -149,6 +165,7 @@ class ContractClauseController extends Controller
     {
         $this->authorizeAccess('delete');
         $clause->delete();
+
         return response()->json(['message' => 'Contract clause deleted successfully.']);
     }
 }

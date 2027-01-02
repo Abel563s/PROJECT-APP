@@ -38,6 +38,8 @@
                     <option value="Fit-Out" {{ $project->project_type == 'Fit-Out' ? 'selected' : '' }}>Fit-Out</option>
                     <option value="Infrastructure" {{ $project->project_type == 'Infrastructure' ? 'selected' : '' }}>Infrastructure</option>
                     <option value="Water & Energy" {{ $project->project_type == 'Water & Energy' ? 'selected' : '' }}>Water & Energy</option>
+                    <option value="Mixed (Bui/Road)" {{ $project->project_type == 'Mixed (Bui/Road)' ? 'selected' : '' }}>Mixed (Bui/Road)</option>
+                    <option value="Mixed (Bui/Fit-Out)" {{ $project->project_type == 'Mixed (Bui/Fit-Out)' ? 'selected' : '' }}>Mixed (Bui/Fit-Out)</option>
                 </select>
             </div>
             <div class="space-y-1">
@@ -46,6 +48,10 @@
                     class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-[10px] font-bold text-slate-700 focus:ring-2 focus:ring-cyan-100/50 focus:bg-white focus:border-[#00ADC5]/20 transition-all cursor-pointer">
                     <option value="DBB" {{ $project->delivery_method == 'DBB' ? 'selected' : '' }}>DBB</option>
                     <option value="DB" {{ $project->delivery_method == 'DB' ? 'selected' : '' }}>DB</option>
+                    <option value="DB-LS" {{ $project->delivery_method == 'DB-LS' ? 'selected' : '' }}>DB-LS</option>
+                    <option value="DB-ADM" {{ $project->delivery_method == 'DB-ADM' ? 'selected' : '' }}>DB-ADM</option>
+                    <option value="DBB-ADM" {{ $project->delivery_method == 'DBB-ADM' ? 'selected' : '' }}>DBB-ADM</option>
+                    <option value="DB-CP" {{ $project->delivery_method == 'DB-CP' ? 'selected' : '' }}>DB-CP</option>
                     <option value="EPC Turnkey" {{ $project->delivery_method == 'EPC Turnkey' ? 'selected' : '' }}>EPC Turnkey</option>
                     <option value="PPP" {{ $project->delivery_method == 'PPP' ? 'selected' : '' }}>PPP</option>
                     <option value="BOT" {{ $project->delivery_method == 'BOT' ? 'selected' : '' }}>BOT</option>

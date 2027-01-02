@@ -50,6 +50,13 @@
                         'active' => request()->routeIs('admin.projects.index') && !request()->routeIs('admin.projects.create')
                     ];
 
+                    $menu[] = [
+                        'label' => 'Locations',
+                        'icon' => 'map-pin',
+                        'route' => 'admin.locations.index',
+                        'active' => request()->routeIs('admin.locations.*')
+                    ];
+
                      // 3. Monitor & Control
                      $menu[] = [
                          'label' => 'Monitor & Control',

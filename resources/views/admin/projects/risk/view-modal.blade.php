@@ -85,6 +85,15 @@
             </div>
         @endif
     </div>
+    @if($risk->action_status === 'Risk has Materialized (Materialized Issue)')
+        <div class="flex justify-end">
+            <a href="{{ route('admin.projects.issues.manage', ['project' => $risk->project_id]) }}"
+                class="inline-flex items-center gap-2 rounded-lg bg-[#00515F] px-4 py-2 text-[10px] font-black uppercase tracking-wider text-white shadow-sm transition hover:bg-[#00ADC5]">
+                <i data-lucide="triangle-alert" class="h-3.5 w-3.5"></i>
+                View Project Issues
+            </a>
+        </div>
+    @endif
     <!-- Lead summary -->
     <div class="bg-slate-50 rounded-xl p-4">
         <div class="flex items-start justify-between gap-3 mb-3">

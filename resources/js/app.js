@@ -47,3 +47,16 @@ if (document.readyState === 'loading') {
 } else {
     lucideCreateIcons();
 }
+
+if (document.getElementById('locationsPage')) {
+    import('./locations.js').catch((error) => {
+        console.error('Unable to initialize the project locations map.', error);
+        const loading = document.getElementById('locationLoading');
+        const errorBox = document.getElementById('locationLoadError');
+        if (loading) loading.classList.add('hidden');
+        if (errorBox) {
+            errorBox.textContent = 'The map tools could not be loaded. Refresh the page or contact support if this continues.';
+            errorBox.classList.remove('hidden');
+        }
+    });
+}

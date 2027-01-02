@@ -14,30 +14,124 @@ use App\Models\ProjectImportBatch;
 use App\Models\RiskCategory;
 use App\Models\Sector;
 use App\Support\ProjectOrganizationFilters;
+use App\Support\ExcelExport;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Str;
+use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
-use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
-use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 
 class ProjectController extends Controller
 {
     public function index(Request $request)
+    {
+        $businessUnitFilterId = ProjectOrganizationFilters::effectiveBusinessUnitId($request);
+        $projects = $this->filteredProjectsQuery($request)->orderByDesc('baseline_start_date')->paginate(15)->withQueryString();
+
+        $consultantTypes = Project::whereNotNull('consultant')
+            ->where('consultant', '!=', '')
+            ->distinct()
+            ->orderBy('consultant')
+            ->pluck('consultant');
+
+        $businessUnits = BusinessUnit::active()->orderBy('name')->get(['id', 'name']);
+        $sectors = Sector::active()
+            ->when($businessUnitFilterId, fn ($sectors) => $sectors->where('business_unit_id', $businessUnitFilterId))
+            ->orderBy('name')
+            ->get(['id', 'business_unit_id', 'name']);
+
+        return view('admin.projects.index', compact('projects', 'consultantTypes', 'businessUnits', 'sectors'));
+    }
+
+    public function export(Request $request)
+    {
+        $projects = $this->filteredProjectsQuery($request)
+            ->orderByDesc('baseline_start_date')
+            ->get();
+
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Projects');
+
+        $fields = array_values(array_diff(
+            Schema::getColumnListing((new Project)->getTable()),
+            ['id', 'business_unit_id', 'sector_id']
+        ));
+        $fields = array_merge($fields, ['business_unit_name', 'sector_name', 'coordinator_names']);
+
+        foreach ($fields as $index => $field) {
+            $column = Coordinate::stringFromColumnIndex($index + 1);
+            $header = $field === 'custom_id' ? 'Project ID' : Str::headline($field);
+            $sheet->setCellValue($column.'1', $header);
+            $sheet->getColumnDimension($column)->setWidth(24);
+        }
+
+        $numericFields = array_merge(['id'], array_keys(array_filter(
+            (new Project)->getCasts(),
+            fn ($cast) => in_array($cast, ['integer', 'int', 'real', 'float', 'double'], true)
+                || str_starts_with($cast, 'decimal:')
+        )));
+
+        foreach ($projects as $rowIndex => $project) {
+            $row = $rowIndex + 2;
+            $values = $project->getAttributes();
+            $values['business_unit_name'] = $project->businessUnit?->name;
+            $values['sector_name'] = $project->sector?->name;
+            $values['coordinator_names'] = $project->coordinators->pluck('name')->implode('; ');
+
+            foreach ($fields as $index => $field) {
+                $column = Coordinate::stringFromColumnIndex($index + 1);
+                $coordinate = $column.$row;
+                $value = $values[$field] ?? null;
+
+                if ($value === null) {
+                    $sheet->setCellValue($coordinate, null);
+                } elseif (in_array($field, $numericFields, true) && is_numeric($value)) {
+                    $sheet->setCellValue($coordinate, (float) $value);
+                    $sheet->getStyle($coordinate)->getNumberFormat()->setFormatCode('#,##0.##');
+                } else {
+                    $sheet->setCellValueExplicit($coordinate, (string) $value, DataType::TYPE_STRING);
+                }
+            }
+        }
+
+        $lastColumn = Coordinate::stringFromColumnIndex(count($fields));
+        $sheet->getStyle("A1:{$lastColumn}1")->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '00515F']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
+        ]);
+        $sheet->freezePane('A2');
+        $sheet->setAutoFilter("A1:{$lastColumn}".max(1, $projects->count() + 1));
+
+        $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
+
+        return response()->streamDownload(
+            fn () => $writer->save('php://output'),
+            'Projects.xlsx',
+            ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
+        );
+    }
+
+    private function filteredProjectsQuery(Request $request): \Illuminate\Database\Eloquent\Builder
     {
         $request->validate([
             'business_unit_id' => ['nullable', 'integer', Rule::exists('business_units', 'id')],
             'sector_id' => ['nullable', 'integer', Rule::exists('sectors', 'id')],
         ]);
 
-        $query = Project::with('coordinators');
+        $query = Project::with(['coordinators', 'businessUnit', 'sector']);
         $businessUnitFilterId = ProjectOrganizationFilters::effectiveBusinessUnitId($request);
 
         if ($businessUnitFilterId) {
@@ -109,21 +203,7 @@ class ProjectController extends Controller
             $query->where('status', $request->project_status);
         }
 
-        $projects = $query->orderByDesc('baseline_start_date')->paginate(15)->withQueryString();
-
-        $consultantTypes = Project::whereNotNull('consultant')
-            ->where('consultant', '!=', '')
-            ->distinct()
-            ->orderBy('consultant')
-            ->pluck('consultant');
-
-        $businessUnits = BusinessUnit::active()->orderBy('name')->get(['id', 'name']);
-        $sectors = Sector::active()
-            ->when($businessUnitFilterId, fn ($sectors) => $sectors->where('business_unit_id', $businessUnitFilterId))
-            ->orderBy('name')
-            ->get(['id', 'business_unit_id', 'name']);
-
-        return view('admin.projects.index', compact('projects', 'consultantTypes', 'businessUnits', 'sectors'));
+        return $query;
     }
 
     public function create()
@@ -160,7 +240,10 @@ class ProjectController extends Controller
             'project_name' => 'required|string',
             'status' => 'nullable|in:in progress,suspended,completed',
             'project_type' => 'nullable|in:Building,Fit-Out,Infrastructure,Water & Energy,Mixed (Bui/Road),Mixed (Bui/Fit-Out)',
-            'delivery_method' => 'nullable|in:DB,DBB,DB-LS,DB-ADM,DBB-ADM,DB-CP',
+            'delivery_method' => ['nullable', Rule::in([
+                'DB', 'DBB', 'DB-LS', 'DB-ADM', 'DBB-ADM', 'DB-CP',
+                'EPC Turnkey', 'PPP', 'BOT',
+            ])],
             'contract_document_type' => 'nullable|in:PPA,FIDIC 1999,FIDIC 2017',
             'payment_modality' => 'nullable|in:Lump Sum,Unit Rate,Remeasurement,Cost Plus,Target Cost,Milestone',
             'project_client' => 'nullable|string',
@@ -578,7 +661,10 @@ class ProjectController extends Controller
             'project_name' => 'required|string',
             'status' => 'nullable|in:in progress,suspended,completed',
             'project_type' => 'nullable|in:Building,Fit-Out,Infrastructure,Water & Energy,Mixed (Bui/Road),Mixed (Bui/Fit-Out)',
-            'delivery_method' => 'nullable|in:DB,DBB,DB-LS,DB-ADM,DBB-ADM,DB-CP',
+            'delivery_method' => ['nullable', Rule::in([
+                'DB', 'DBB', 'DB-LS', 'DB-ADM', 'DBB-ADM', 'DB-CP',
+                'EPC Turnkey', 'PPP', 'BOT',
+            ])],
             'contract_document_type' => 'nullable|in:PPA,FIDIC 1999,FIDIC 2017',
             'payment_modality' => 'nullable|in:Lump Sum,Unit Rate,Remeasurement,Cost Plus,Target Cost,Milestone',
             'project_client' => 'nullable|string',
@@ -669,6 +755,37 @@ class ProjectController extends Controller
 
     public function riskIndex(Request $request)
     {
+        $risks = $this->riskProjectsQuery($request)->orderBy('project_code')->get()->toArray();
+        $projectOptionsQuery = Project::query()->where('status', 'in progress')->orderBy('project_code');
+        ProjectOrganizationFilters::apply($projectOptionsQuery, $request, true);
+        $projects = $projectOptionsQuery->get()->toArray();
+        $riskTypes = ['Contractual', 'Design', 'Environmental', 'Financial', 'Legal', 'Occupational Health & Safety (OHS)', 'Operational', 'Procurement', 'Quality'];
+
+        return view('admin.projects.risk', compact('risks', 'projects', 'riskTypes') + ProjectOrganizationFilters::options($request));
+    }
+
+    public function exportRiskIndex(Request $request)
+    {
+        $projects = $this->riskProjectsQuery($request)->orderBy('project_code')->get();
+        $columns = [
+            'custom_id' => ['label' => 'Project ID'],
+            'project_code' => ['label' => 'Project Code'],
+            'project_name' => ['label' => 'Project Name'],
+            'project_client' => ['label' => 'Client'],
+            'total_risk' => ['label' => 'Total Risks', 'numeric' => true],
+            'threat_risk' => ['label' => 'Threats', 'numeric' => true],
+            'opportunity_risk' => ['label' => 'Opportunities', 'numeric' => true],
+            'open_risk' => ['label' => 'Open Risks', 'numeric' => true],
+            'in_progress_risk' => ['label' => 'Issues In Progress', 'numeric' => true],
+            'closed_risk' => ['label' => 'Resolved', 'numeric' => true],
+        ];
+        $rows = $projects->map(fn (Project $project) => $project->toArray());
+
+        return ExcelExport::download('Project_Risk_Registry.xlsx', 'Project Risks', $columns, $rows);
+    }
+
+    private function riskProjectsQuery(Request $request)
+    {
         $query = Project::query()->where('status', 'in progress')
             ->withCount('risks as total_risk')
             ->withCount(['risks as threat_risk' => fn ($q) => $q->where('risk_type', 'Threat')])
@@ -712,13 +829,7 @@ class ProjectController extends Controller
             $query->whereHas('risks', fn ($q) => $q->where('action_status', $request->risk_status));
         }
 
-        $risks = $query->orderBy('project_code')->get()->toArray();
-        $projectOptionsQuery = Project::query()->where('status', 'in progress')->orderBy('project_code');
-        ProjectOrganizationFilters::apply($projectOptionsQuery, $request, true);
-        $projects = $projectOptionsQuery->get()->toArray();
-        $riskTypes = ['Contractual', 'Design', 'Environmental', 'Financial', 'Legal', 'Occupational Health & Safety (OHS)', 'Operational', 'Procurement', 'Quality'];
-
-        return view('admin.projects.risk', compact('risks', 'projects', 'riskTypes') + ProjectOrganizationFilters::options($request));
+        return $query;
     }
 
     public function riskManage(Project $project)
