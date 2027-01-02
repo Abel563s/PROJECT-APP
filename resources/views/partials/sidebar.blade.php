@@ -254,10 +254,18 @@
                         </div>
                     @endif
 
-                    <svg viewBox="0 0 24 24" aria-hidden="true"
-                        class="w-5 h-5 shrink-0 transition-all duration-500 {{ $item['active'] ? 'text-[#00ADC5] scale-110' : 'opacity-70 group-hover/item:opacity-100 group-hover/item:scale-125 group-hover/item:rotate-[5deg]' }}">
-                        <use href="{{ asset('images/sidebar-icons.svg') }}#icon-{{ $item['icon'] }}"></use>
-                    </svg>
+                    @if($item['icon'] === 'map-pin')
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                            class="w-5 h-5 shrink-0 transition-all duration-500 {{ $item['active'] ? 'text-[#00ADC5] scale-110' : 'opacity-70 group-hover/item:opacity-100 group-hover/item:scale-125 group-hover/item:rotate-[5deg]' }}">
+                            <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"></path>
+                            <circle cx="12" cy="10" r="2.5"></circle>
+                        </svg>
+                    @else
+                        <svg viewBox="0 0 24 24" aria-hidden="true"
+                            class="w-5 h-5 shrink-0 transition-all duration-500 {{ $item['active'] ? 'text-[#00ADC5] scale-110' : 'opacity-70 group-hover/item:opacity-100 group-hover/item:scale-125 group-hover/item:rotate-[5deg]' }}">
+                            <use href="{{ asset('images/sidebar-icons.svg') }}#icon-{{ $item['icon'] }}"></use>
+                        </svg>
+                    @endif
 
                     <span
                         class="sidebar-text font-bold text-sm whitespace-nowrap tracking-tight transition-all duration-500">{{ $item['label'] }}</span>

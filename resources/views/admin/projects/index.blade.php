@@ -23,9 +23,9 @@
                 </div>
             </div>
 
-            <div class="flex justify-end">
+            <div class="flex justify-end gap-2">
                 <a href="{{ route('admin.projects.export', request()->query()) }}"
-                    class="mr-2 relative px-4 py-2.5 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl font-black text-[9px] uppercase tracking-widest transition-all hover:bg-emerald-100 hover:border-emerald-300 active:scale-95 shadow-sm">
+                    class="relative px-4 py-2.5 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl font-black text-[9px] uppercase tracking-widest transition-all hover:bg-emerald-100 hover:border-emerald-300 active:scale-95 shadow-sm">
                     <span class="relative flex items-center gap-1.5">
                         <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
                         Export Excel
@@ -49,7 +49,7 @@
                 </button>
                 @endif
                 <button onclick="openAcronymModal()"
-                    class="ml-2 relative px-3 py-2.5 bg-white border border-slate-200 rounded-xl font-black text-[9px] uppercase tracking-widest text-slate-600 transition-all hover:bg-slate-50 hover:text-[#00515f] hover:border-[#00515f]/30 shadow-sm">
+                    class="relative px-3 py-2.5 bg-white border border-slate-200 rounded-xl font-black text-[9px] uppercase tracking-widest text-slate-600 transition-all hover:bg-slate-50 hover:text-[#00515f] hover:border-[#00515f]/30 shadow-sm">
                     <span class="relative flex items-center gap-1.5">
                         <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i>
                         Acronyms

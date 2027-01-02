@@ -116,10 +116,10 @@ if (page) {
     function markerIcon(status) {
         return L.divIcon({
             className: 'project-marker-icon',
-            html: `<span class="project-marker-pin" style="background:${markerColor(status)}"></span>`,
-            iconSize: [22, 26],
-            iconAnchor: [11, 24],
-            popupAnchor: [0, -22],
+            html: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="26" height="30" aria-hidden="true" style="display:block;filter:drop-shadow(0 2px 3px rgba(15,23,42,.4))"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" fill="${markerColor(status)}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.5" fill="#fff"/></svg>`,
+            iconSize: [26, 30],
+            iconAnchor: [13, 28],
+            popupAnchor: [0, -26],
         });
     }
 
@@ -468,7 +468,7 @@ if (page) {
         if (assignmentMarker) {
             assignmentMarker.setLatLng(point);
         } else {
-            assignmentMarker = L.marker(point, { draggable: true }).addTo(modalMap);
+            assignmentMarker = L.marker(point, { draggable: true, icon: markerIcon(null) }).addTo(modalMap);
             assignmentMarker.on('dragend', () => {
                 const moved = assignmentMarker.getLatLng();
                 setAssignmentMarker(moved.lat, moved.lng);
