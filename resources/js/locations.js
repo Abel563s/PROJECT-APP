@@ -370,6 +370,7 @@ if (page) {
         modal.classList.remove('hidden');
         modal.classList.add('flex');
         document.body.classList.add('overflow-hidden');
+        document.getElementById('assignmentMapError').classList.add('hidden');
         if (!modalMap) initializeAssignmentMap();
         window.setTimeout(() => {
             modalMap.invalidateSize();
@@ -483,10 +484,27 @@ if (page) {
 
     function initializeAssignmentMap() {
         modalMap = L.map('assignmentMap', { scrollWheelZoom: true }).setView(defaultCenter, 5);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        const osmTiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
             attribution: osmAttribution,
-        }).addTo(modalMap);
+        });
+        const voyagerTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+            maxZoom: 19,
+            attribution: `${osmAttribution} | &copy; <a href="https://carto.com/attributions">CARTO</a>`,
+        });
+        let usingVoyagerTiles = false;
+        osmTiles.on('tileerror', () => {
+            if (usingVoyagerTiles || !modalMap.hasLayer(osmTiles)) return;
+            usingVoyagerTiles = true;
+            modalMap.removeLayer(osmTiles);
+            voyagerTiles.addTo(modalMap);
+        });
+        voyagerTiles.on('tileerror', () => {
+            const error = document.getElementById('assignmentMapError');
+            error.textContent = 'Map tiles could not be loaded. Check your connection or enter the coordinates manually.';
+            error.classList.remove('hidden');
+        });
+        osmTiles.addTo(modalMap);
         modalMap.on('click', (event) => setAssignmentMarker(event.latlng.lat, event.latlng.lng));
     }
 

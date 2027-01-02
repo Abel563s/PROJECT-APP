@@ -261,6 +261,7 @@
                                 <div id="assignmentMap" class="h-[270px] w-full sm:h-[320px]" aria-label="Select project coordinates on map"></div>
                                 <p class="border-t border-slate-100 bg-slate-50 px-3 py-2 text-[9px] font-medium text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">Map data © OpenStreetMap contributors. Click or drag the pin to refine the location.</p>
                             </div>
+                            <p id="assignmentMapError" class="hidden text-[10px] font-semibold text-rose-600 dark:text-rose-300" role="status"></p>
                             <div class="grid grid-cols-2 gap-3">
                                 <label><span class="location-form-label">Latitude</span><input id="locationLatitude" name="latitude" type="number" step="any" min="-90" max="90" required class="location-modal-input" placeholder="e.g. 9.03"></label>
                                 <label><span class="location-form-label">Longitude</span><input id="locationLongitude" name="longitude" type="number" step="any" min="-180" max="180" required class="location-modal-input" placeholder="e.g. 38.74"></label>
